@@ -29,27 +29,33 @@ any codes from screenshots before sharing them.
 ## Additional compatibility candidate: Warframe
 
 Keep Warframe as a separate, later test case. It is free and appears in the
-Steam catalog, but it is a much larger install than the first smoke test: the
-publisher currently lists Windows as the supported desktop OS and 75 GB of
-storage. Digital Extremes also offers its own Windows installer.
+Steam catalog, so Champagne's first Warframe run should use its Steam source.
+The current compatibility database already includes Warframe as Steam App ID
+230410. It is a much larger install than the first smoke test: Digital
+Extremes lists Windows as the supported desktop OS and 75 GB of storage.
 
 WarZag is an unofficial community Mac app, not Digital Extremes' launcher. Its
 README describes a separate Apple silicon/macOS 15+ engine using Wine, FEX, and
 DXMT, then installing Warframe through Digital Extremes' installer. It can use
 the Mac Steam app for sign-in or a Warframe account. That is a distinct setup
 from Champagne's current bundled Wine 11.0 runtime, so success in WarZag does
-not establish that Warframe works in Champagne.
+not establish that Warframe works in Champagne. Champagne's current catalog
+route for Warframe is Steam; reproducing WarZag's publisher-installer route
+would be a separate feature.
 
-When Champagne is ready for this larger case, record the install source and
-test the relevant route independently:
+After the small owned Steam game passes, test Warframe through Champagne:
 
-1. **Publisher route:** Install through Digital Extremes' Windows installer
-   inside Champagne. Check account sign-in, launcher patching, game launch, and
-   a later update. This matches WarZag's game-install route and exercises
-   Champagne's official-publisher installer support.
-2. **Steam route:** If using Warframe's Steam listing, test that install and
-   its Steam-to-Warframe account behavior separately. Passing the publisher
-   route does not validate SteamCMD's depot download or Steam integration.
+1. Install Warframe from its Steam listing in Discover. Check download progress,
+   library registration, and whether its first launch requests another Steam
+   sign-in or downloads the game data again.
+2. Launch Warframe from Champagne's library, not from the managed Steam window.
+   Its compatibility profile supplies `--in-process-gpu` for the launcher's
+   CEF display workaround; also check the launcher patch and account sign-in.
+3. Restart Champagne, confirm Warframe remains in the library, then test a
+   later game update.
+
+The Digital Extremes installer route remains a separate publisher-install
+feature and is not currently an in-app install source in Champagne.
 
 Wait until the small owned Steam game above has passed before spending the
 time and disk space on Warframe. The publisher lists 75 GB; WarZag recommends

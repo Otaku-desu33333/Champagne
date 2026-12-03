@@ -117,6 +117,15 @@ struct LaunchResolverTests {
         #expect(plan.provenance[0].contains("Casualties: Unknown Demo"))
     }
 
+    @Test("Warframe uses the Steam catalog profile and CEF workaround")
+    func warframeSteamLaunchProfile() {
+        let plan = LaunchResolver.plan(steamAppId: 230_410)
+
+        #expect(plan.overrides.graphicsBackend == .dxvk)
+        #expect(plan.launchArguments == ["--in-process-gpu"])
+        #expect(plan.provenance.contains { $0.contains("Warframe") })
+    }
+
     @Test("User overrides win over GameDB fields")
     func userOverridesWin() throws {
         var user = ProgramOverrides()

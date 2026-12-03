@@ -38,6 +38,7 @@ struct LibraryCatalogueTests {
         #expect(sources["injustice-2"] == [.steam(appID: 627_270)])
         #expect(sources["trackmania-turbo"] == [.steam(appID: 375_900)])
         #expect(sources["killer7"] == [.steam(appID: 868_520)])
+        #expect(sources["warframe"] == [.steam(appID: 230_410)])
     }
 
     @Test("Interrupted Steam setup retries even if the client file exists")
