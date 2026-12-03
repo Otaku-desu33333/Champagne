@@ -34,7 +34,7 @@ extension ContentView {
                 // A bottle is a Wine prefix, so it belongs under a heading rather
                 // than being the whole sidebar. With one bottle this is the row
                 // that reaches its config; with several it is also the switcher.
-                if !sortedBottles.isEmpty {
+                if !WhiskyApp.usesAppOnlyExperience, !sortedBottles.isEmpty {
                     Section("sidebar.bottles") {
                         ForEach(sortedBottles) { bottle in
                             Group {
@@ -137,7 +137,9 @@ extension ContentView {
 
     @ViewBuilder
     var detail: some View {
-        if let selected, let bottle = bottleVM.bottles.first(where: { $0.url == selected }) {
+        if !WhiskyApp.usesAppOnlyExperience,
+           let selected,
+           let bottle = bottleVM.bottles.first(where: { $0.url == selected }) {
             BottleView(bottle: bottle)
                 .disabled(bottle.inFlight)
                 .id(bottle.url)
@@ -152,7 +154,9 @@ extension ContentView {
                 selectedPage = .discover
             }
         } else {
-            if bottleVM.bottles.isEmpty || bottleVM.countActive() == 0, bottlesLoaded {
+            if !WhiskyApp.usesAppOnlyExperience,
+               bottleVM.bottles.isEmpty || bottleVM.countActive() == 0,
+               bottlesLoaded {
                 VStack {
                     Text("main.createFirst")
                     Button {

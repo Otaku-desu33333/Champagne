@@ -127,7 +127,7 @@ struct LibraryView: View {
                 ForEach(visible) { row in
                     LibraryCard(
                         item: row.item,
-                        bottleName: row.bottleName,
+                        bottleName: WhiskyApp.usesAppOnlyExperience ? nil : row.bottleName,
                         lastPlayed: row.lastPlayed,
                         state: model.state(for: row.item),
                         launch: { model.launch(row, bottles: bottles) }
@@ -152,11 +152,13 @@ struct LibraryView: View {
             }
             Button("library.card.unpin", role: .destructive) { unpin(url, in: row.item.bottleURL) }
         }
-        // Per-program settings live inside the bottle's own navigation stack,
-        // which the library cannot push onto, so this is as close as the menu
-        // gets without a deep link into it.
-        Button("library.card.configure") {
-            selectedBottle = row.item.bottleURL
+        if !WhiskyApp.usesAppOnlyExperience {
+            // Per-program settings live inside the bottle's own navigation stack,
+            // which the library cannot push onto, so this is as close as the menu
+            // gets without a deep link into it.
+            Button("library.card.configure") {
+                selectedBottle = row.item.bottleURL
+            }
         }
     }
 

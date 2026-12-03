@@ -122,14 +122,16 @@ struct ContentView: View {
         }
         .toolbar {
             if selectedPage != .discover {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showBottleCreation.toggle()
-                    } label: {
-                        Image(systemName: "plus")
-                            .help("button.createBottle")
+                if !WhiskyApp.usesAppOnlyExperience {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showBottleCreation.toggle()
+                        } label: {
+                            Image(systemName: "plus")
+                                .help("button.createBottle")
+                        }
+                        .accessibilityIdentifier("toolbar.createBottle")
                     }
-                    .accessibilityIdentifier("toolbar.createBottle")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -219,7 +221,9 @@ struct ContentView: View {
             // Offer re-import for bottle folders the registry doesn't know
             // about — pairs with the corrupt-registry backup above: after a
             // registry reset the scan offers everything back (issue #145).
-            bottleVM.scanForOrphanedBottles()
+            if !WhiskyApp.usesAppOnlyExperience {
+                bottleVM.scanForOrphanedBottles()
+            }
 
             // Deliberately does not select a bottle. The library is the landing
             // screen, and restoring a prefix selection would put the plumbing in

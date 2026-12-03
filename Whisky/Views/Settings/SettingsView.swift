@@ -41,8 +41,10 @@ struct SettingsView: View {
         Form {
             Section("settings.general") {
                 Toggle("settings.toggle.kill.on.terminate", isOn: $killOnTerminate)
-                Toggle("settings.toggle.menubar", isOn: $showMenuBarExtra)
-                    .help("settings.toggle.menubar.help")
+                if !WhiskyApp.usesAppOnlyExperience {
+                    Toggle("settings.toggle.menubar", isOn: $showMenuBarExtra)
+                        .help("settings.toggle.menubar.help")
+                }
                 Picker("settings.terminal", selection: $preferredTerminal) {
                     // installedTerminals should always include Terminal.app on macOS,
                     // but fall back to showing just Terminal if somehow empty
@@ -51,20 +53,22 @@ struct SettingsView: View {
                         Text(terminal.displayName).tag(terminal.rawValue)
                     }
                 }
-                ActionView(
-                    text: "settings.path",
-                    subtitle: defaultBottleLocation.prettyPath(),
-                    actionName: "create.browse"
-                ) {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = false
-                    panel.canChooseDirectories = true
-                    panel.allowsMultipleSelection = false
-                    panel.canCreateDirectories = true
-                    panel.directoryURL = BottleData.containerDir
-                    panel.begin { result in
-                        if result == .OK, let url = panel.urls.first {
-                            defaultBottleLocation = url
+                if !WhiskyApp.usesAppOnlyExperience {
+                    ActionView(
+                        text: "settings.path",
+                        subtitle: defaultBottleLocation.prettyPath(),
+                        actionName: "create.browse"
+                    ) {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = false
+                        panel.canChooseDirectories = true
+                        panel.allowsMultipleSelection = false
+                        panel.canCreateDirectories = true
+                        panel.directoryURL = BottleData.containerDir
+                        panel.begin { result in
+                            if result == .OK, let url = panel.urls.first {
+                                defaultBottleLocation = url
+                            }
                         }
                     }
                 }

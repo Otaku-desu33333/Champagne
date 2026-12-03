@@ -27,6 +27,10 @@ private let logger = Logger(subsystem: Bundle.champagneBundleIdentifier, categor
 @main
 // swiftlint:disable:next type_body_length
 struct WhiskyApp: App {
+    /// Champagne presents games as the primary product; Wine prefixes remain
+    /// an internal runtime detail rather than a user-managed object.
+    static let usesAppOnlyExperience = true
+
     /// True when launched by the UI test harness (the `-WhiskyUITestMode` launch
     /// argument set in `WhiskyUITests`). UI tests run without a Wine runtime
     /// installed, which would otherwise auto-present the first-launch setup sheet
@@ -60,6 +64,10 @@ struct WhiskyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Environment(\.openURL) var openURL
     private let updaterController: SPUStandardUpdaterController
+
+    private var menuBarExtraVisibility: Binding<Bool> {
+        Self.usesAppOnlyExperience ? .constant(false) : $showMenuBarExtra
+    }
 
     init() {
         updaterController = SPUStandardUpdaterController(
@@ -132,7 +140,8 @@ struct WhiskyApp: App {
     /// Called when the main window appears and when setup closes, so the sheet
     /// never competes with the first-launch setup sheet for presentation.
     private func offerLegacyMigrationIfNeeded() {
-        guard !Self.isUITesting, !hasOfferedLegacyMigration, !showSetup, !showMigrate,
+        guard !Self.usesAppOnlyExperience,
+              !Self.isUITesting, !hasOfferedLegacyMigration, !showSetup, !showMigrate,
               LegacyBottleImport.legacyContainerExists()
         else { return }
         let importable = LegacyBottleImport.importableBottleURLs(
@@ -234,35 +243,39 @@ struct WhiskyApp: App {
                 Button("open.setup") {
                     showSetup = true
                 }
-                Button("install.cli") {
-                    Task {
-                        await WhiskyCmd.install()
+                if !Self.usesAppOnlyExperience {
+                    Button("install.cli") {
+                        Task {
+                            await WhiskyCmd.install()
+                        }
                     }
                 }
             }
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .newItem) {
-                Button("open.bottle") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = false
-                    panel.canChooseDirectories = true
-                    panel.allowsMultipleSelection = false
-                    panel.canCreateDirectories = false
-                    panel.begin { result in
-                        if result == .OK {
-                            if let url = panel.urls.first {
-                                // Task inherits main actor context from SwiftUI commands builder
-                                Task {
-                                    BottleVM.shared.bottlesList.paths.append(url)
-                                    BottleVM.shared.loadBottles()
+                if !Self.usesAppOnlyExperience {
+                    Button("open.bottle") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = false
+                        panel.canChooseDirectories = true
+                        panel.allowsMultipleSelection = false
+                        panel.canCreateDirectories = false
+                        panel.begin { result in
+                            if result == .OK {
+                                if let url = panel.urls.first {
+                                    // Task inherits main actor context from SwiftUI commands builder
+                                    Task {
+                                        BottleVM.shared.bottlesList.paths.append(url)
+                                        BottleVM.shared.loadBottles()
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                .keyboardShortcut("I", modifiers: [.command])
-                Button("Import Bottles from Whisky…") {
-                    showMigrate = true
+                    .keyboardShortcut("I", modifiers: [.command])
+                    Button("Import Bottles from Whisky…") {
+                        showMigrate = true
+                    }
                 }
             }
             CommandGroup(after: .importExport) {
@@ -270,13 +283,15 @@ struct WhiskyApp: App {
                     WhiskyApp.openLogsFolder()
                 }
                 .keyboardShortcut("L", modifiers: [.command])
-                Button("kill.bottles") {
-                    WhiskyApp.killBottles()
-                }
-                .keyboardShortcut("K", modifiers: [.command, .shift])
-                Button("wine.clearShaderCaches") {
-                    WhiskyApp.killBottles() // Better not make things more complicated for ourselves
-                    WhiskyApp.wipeShaderCaches()
+                if !Self.usesAppOnlyExperience {
+                    Button("kill.bottles") {
+                        WhiskyApp.killBottles()
+                    }
+                    .keyboardShortcut("K", modifiers: [.command, .shift])
+                    Button("wine.clearShaderCaches") {
+                        WhiskyApp.killBottles() // Better not make things more complicated for ourselves
+                        WhiskyApp.wipeShaderCaches()
+                    }
                 }
             }
             CommandGroup(replacing: .help) {
@@ -304,7 +319,7 @@ struct WhiskyApp: App {
         Settings {
             SettingsView()
         }
-        MenuBarExtra("Champagne", systemImage: "wineglass", isInserted: $showMenuBarExtra) {
+        MenuBarExtra("Champagne", systemImage: "wineglass", isInserted: menuBarExtraVisibility) {
             WhiskyMenuBarView()
                 .environmentObject(BottleVM.shared)
         }
