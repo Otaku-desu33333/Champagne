@@ -121,6 +121,19 @@ public struct GameCatalogEntry: Identifiable, Hashable, Sendable, Codable {
 /// It is intentionally not treated as the whole Steam catalog: it only adds
 /// Steam titles for which Champagne already has a compatibility profile.
 public enum GameCatalogSeed {
+    /// A free, cross-platform title with an official Windows installer and a
+    /// Steam listing. It exercises both acquisition routes without implying
+    /// that Champagne's Wine runtime has been tested with the game.
+    public static let publisherInstallSmokeTest = GameCatalogEntry(
+        id: "supertux",
+        title: "SuperTux",
+        aliases: ["Tux"],
+        installSources: [
+            .publisherDownloadPage(URL(string: "https://www.supertux.org/download")!),
+            .steam(appID: 1_572_920)
+        ]
+    )
+
     public static func compatibleSteamGames(from entries: [GameDBEntry]) -> [GameCatalogEntry] {
         entries.compactMap { entry in
             guard let appID = entry.steamAppId, appID > 0 else { return nil }

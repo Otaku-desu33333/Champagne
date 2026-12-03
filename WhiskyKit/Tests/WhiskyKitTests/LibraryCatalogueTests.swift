@@ -71,6 +71,19 @@ struct LibraryCatalogueTests {
         #expect(game.compatibilityIssue == "Cannot launch")
     }
 
+    @Test("Publisher installer smoke-test title offers both routes without a Wine rating")
+    func publisherInstallerSmokeTestIsUnrated() {
+        let game = GameCatalogSeed.publisherInstallSmokeTest
+
+        #expect(game.id == "supertux")
+        #expect(game.compatibilityRating == nil)
+        #expect(game.compatibilityProfileID == nil)
+        #expect(game.installSources == [
+            .publisherDownloadPage(URL(string: "https://www.supertux.org/download")!),
+            .steam(appID: 1_572_920)
+        ])
+    }
+
     @Test("Steam request storage deduplicates, migrates and dismisses individual games")
     func steamInstallRequests() {
         let stored = SteamInstallRequests.adding(42, to: "7,42,7,invalid,-1")

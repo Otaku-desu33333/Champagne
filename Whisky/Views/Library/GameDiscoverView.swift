@@ -48,7 +48,7 @@ struct GameDiscoverView: View {
     }
 
     private static let catalog: [GameCatalogEntry] = {
-        GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults()).map { game in
+        var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults()).map { game in
             guard game.id == "warframe" else { return game }
             return GameCatalogEntry(
                 id: game.id,
@@ -61,6 +61,8 @@ struct GameDiscoverView: View {
                 installSources: [.warZag] + game.installSources
             )
         }
+        games.append(GameCatalogSeed.publisherInstallSmokeTest)
+        return games.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }()
 
     private var visibleGames: [GameCatalogEntry] {
@@ -290,6 +292,11 @@ struct GameDiscoverView: View {
                         .foregroundStyle(.secondary)
                         .labelStyle(.titleAndIcon)
                         .lineLimit(1)
+                } else {
+                    Label("discover.notTested", systemImage: "questionmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
 
@@ -321,9 +328,18 @@ struct GameDiscoverView: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 8) {
-                ForEach(Array(game.installSources.enumerated()), id: \.offset) { item in
-                    installButton(for: item.element, title: game.title)
+            if game.installSources.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(game.installSources.enumerated()), id: \.offset) { item in
+                        installButton(for: item.element, title: game.title)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(Array(game.installSources.enumerated()), id: \.offset) { item in
+                        installButton(for: item.element, title: game.title)
+                    }
                 }
             }
         }
@@ -353,7 +369,7 @@ struct GameDiscoverView: View {
                         Task { await installSteamGame(appID, title: title, accountName: steamAccountName) }
                     }
                 } label: {
-                    Label("discover.installInChampagne", systemImage: "arrow.down.circle")
+                    Label("discover.installViaSteam", systemImage: "arrow.down.circle")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)
@@ -362,7 +378,7 @@ struct GameDiscoverView: View {
             Button {
                 publisherPrompt = PublisherInstallerPrompt(title: title, pageURL: url)
             } label: {
-                Label("discover.installInChampagne", systemImage: "arrow.down.circle")
+                Label("discover.installFromPublisher", systemImage: "arrow.down.circle")
             }
             .buttonStyle(.borderedProminent)
             .disabled(installing || bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)

@@ -9,7 +9,7 @@ Champagne's secure prompts, never in diagnostics or screenshots.
 
 1. Select the `ChampagneAppOnly` Xcode scheme and run Champagne.
 2. In Discover, choose a small Windows game already owned by the test account
-   and select **Install in Champagne**.
+   and select **Install via Steam**.
 3. Enter the Steam account name in Champagne. Enter the password or
    authenticator code only in Champagne's secure prompt.
 4. Confirm Champagne creates the managed game environment and Steam client
@@ -67,9 +67,16 @@ sign-in, and a later update as separate observations.
 
 Champagne now has an in-app path for a curated publisher page to download a
 Windows `.exe` or `.msi`, ask before running it, and add new game shortcuts to
-the shared library. There is not yet a non-Steam game curated with that source,
-so this flow still needs a specific title before it can be exercised from
-Discover. WarZag is a native macOS app and intentionally uses its own route.
+the shared library. **SuperTux** is the first exercise title: it is free on
+Steam and also publishes official Windows `.msi` installers. Its Discover card
+offers **Install from publisher** and **Install via Steam** as separate routes.
+Use the publisher route to test the direct download flow without a Steam
+account; use Steam only if testing the Steam sign-in and entitlement path. The
+card says **Not tested in Champagne** because a working installer flow does
+not establish Wine game compatibility. WarZag is a native macOS app and
+intentionally uses its own route.
 
 References: [WarZag README](https://github.com/MAlMazrou/warzag#readme),
-[WarZag official releases](https://github.com/MAlMazrou/warzag/releases/latest).
+[WarZag official releases](https://github.com/MAlMazrou/warzag/releases/latest),
+[SuperTux downloads](https://www.supertux.org/download),
+[SuperTux on Steam](https://store.steampowered.com/app/1572920/SuperTux/).
