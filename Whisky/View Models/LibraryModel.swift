@@ -89,14 +89,17 @@ final class LibraryModel: ObservableObject {
     func state(for entry: LibraryEntry) -> LibraryEntryState {
         switch entry.launch {
         case let .program(url):
-            programLaunching.contains(url) ? .launching : .idle
+            return programLaunching.contains(url) ? .launching : .idle
+        case .nativeApp:
+            return .idle
         case let .steam(appID):
-            if steamRunning[entry.bottleURL]?.contains(appID) == true {
-                .running
-            } else if steamLaunching[entry.bottleURL]?.contains(appID) == true {
-                .launching
+            guard let bottleURL = entry.bottleURL else { return .idle }
+            if steamRunning[bottleURL]?.contains(appID) == true {
+                return .running
+            } else if steamLaunching[bottleURL]?.contains(appID) == true {
+                return .launching
             } else {
-                .idle
+                return .idle
             }
         }
     }
@@ -134,6 +137,10 @@ final class LibraryModel: ObservableObject {
             trackSteam(in: bottle)
         }
 
+        if let warZagEntry = WarZagIntegration.libraryEntry {
+            built.append(LibraryRow(item: warZagEntry, bottleName: nil, lastPlayed: nil))
+        }
+
         // A newer reload may have replaced this task while the filesystem scan
         // was running. Don't let an older snapshot overwrite the newer one.
         guard !Task.isCancelled else { return }
@@ -146,10 +153,12 @@ final class LibraryModel: ObservableObject {
     ) -> Date? {
         switch item.launch {
         case let .program(url):
-            RunLogStore.load(for: url.lastPathComponent, in: item.bottleURL)
-                .entries.map(\.startTime).max()
+            guard let bottleURL = item.bottleURL else { return nil }
+            return RunLogStore.load(for: url.lastPathComponent, in: bottleURL).entries.map(\.startTime).max()
         case let .steam(appID):
-            routed[appID]
+            return routed[appID]
+        case .nativeApp:
+            return nil
         }
     }
 
@@ -194,7 +203,14 @@ final class LibraryModel: ObservableObject {
 
 extension LibraryModel {
     func launch(_ row: LibraryRow, bottles: [Bottle]) {
-        guard let bottle = bottles.first(where: { $0.url == row.item.bottleURL }) else { return }
+        if case let .nativeApp(appURL) = row.item.launch {
+            if !NSWorkspace.shared.open(appURL) {
+                launchError = "Champagne couldn't open WarZag. Check that it is still installed in Applications."
+            }
+            return
+        }
+        guard let bottleURL = row.item.bottleURL,
+              let bottle = bottles.first(where: { $0.url == bottleURL }) else { return }
 
         switch row.item.launch {
         case let .program(url):
@@ -211,6 +227,8 @@ extension LibraryModel {
                 toast = .clipboardCleared(contentType: contentType, sizeBytes: sizeBytes)
             }
             orchestrator(for: bottle).launch(game)
+        case .nativeApp:
+            break
         }
     }
 
@@ -219,7 +237,8 @@ extension LibraryModel {
     /// to stop. The bottle's own stop is what reaches those.
     func stop(_ row: LibraryRow, bottles: [Bottle]) {
         guard case let .steam(appID) = row.item.launch,
-              let bottle = bottles.first(where: { $0.url == row.item.bottleURL })
+              let bottleURL = row.item.bottleURL,
+              let bottle = bottles.first(where: { $0.url == bottleURL })
         else { return }
 
         let games = SteamLibrary.enumerate(bottleURL: bottle.url)
@@ -291,5 +310,34 @@ extension LibraryModel {
         for orchestrator in orchestrators.values {
             orchestrator.stop()
         }
+    }
+}
+
+/// The user keeps WarZag's separate ARM64 runtime but can launch it from the
+/// same game library as titles installed in Champagne.
+enum WarZagIntegration {
+    static let releasePageURL = URL(string: "https://github.com/MAlMazrou/warzag/releases/latest")!
+
+    static var installedAppURL: URL? {
+        let applicationDirectories = FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
+            + FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask)
+        let candidates = applicationDirectories.flatMap { directory in
+            ["Warzag.app", "WarZag.app"].map { directory.appending(path: $0, directoryHint: .isDirectory) }
+        }
+        return candidates.first { url in
+            FileManager.default.fileExists(atPath: url.path()) && Bundle(url: url)?.bundleIdentifier != nil
+        }
+    }
+
+    static var libraryEntry: LibraryEntry? {
+        guard let appURL = installedAppURL else { return nil }
+        return LibraryEntry(
+            id: "native:warzag",
+            name: "WarZag",
+            iconURL: appURL,
+            bottleURL: nil,
+            source: .warZag,
+            launch: .nativeApp(appURL)
+        )
     }
 }

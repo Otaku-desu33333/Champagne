@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import AppKit
 import SwiftUI
 import WhiskyKit
 
@@ -233,10 +234,14 @@ struct LibraryCard: View {
         if item.source == .steam {
             parts.append(String(localized: "library.source.steam"))
         }
-        if let lastPlayed {
-            parts.append(lastPlayed.formatted(.relative(presentation: .named)))
+        if item.source == .warZag {
+            parts.append(String(localized: "library.card.launcher"))
         } else {
-            parts.append(String(localized: "library.card.neverRun"))
+            if let lastPlayed {
+                parts.append(lastPlayed.formatted(.relative(presentation: .named)))
+            } else {
+                parts.append(String(localized: "library.card.neverRun"))
+            }
         }
         if let bottleName {
             parts.append(bottleName)
@@ -247,6 +252,11 @@ struct LibraryCard: View {
     /// Decoding and palette sampling both happen inside ``IconCache``, which is
     /// where the reasoning about repeating them lives.
     private func loadIcon() async {
+        if case let .nativeApp(appURL) = item.launch {
+            icon = Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path()))
+            palette = .neutral
+            return
+        }
         if let artworkURL = item.artworkURL,
            let sampled = await IconCache.shared.sampledArtwork(for: artworkURL) {
             artwork = Image(nsImage: sampled.image)

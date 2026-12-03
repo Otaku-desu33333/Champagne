@@ -119,6 +119,23 @@ struct LibraryCatalogueTests {
             .launch == .program(URL(fileURLWithPath: "/tmp/whisky-library-test/Bottle/drive_c/RoN/ReadyOrNot.exe")))
     }
 
+    @Test("A native launcher can join the library without a Wine prefix")
+    func nativeLauncherNeedsNoBottle() {
+        let appURL = URL(fileURLWithPath: "/Applications/Warzag.app")
+        let item = LibraryEntry(
+            id: "native:warzag",
+            name: "WarZag",
+            iconURL: appURL,
+            bottleURL: nil,
+            source: .warZag,
+            launch: .nativeApp(appURL)
+        )
+
+        #expect(item.bottleURL == nil)
+        #expect(item.source == .warZag)
+        #expect(item.launch == .nativeApp(appURL))
+    }
+
     @Test("Identifiers are stable and unique per source")
     func identifiersAreStable() {
         var (url, settings) = bottle()

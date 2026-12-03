@@ -1,9 +1,11 @@
-# Direct Steam install check
+# Mac validation plan
 
-The app build is ready for a Mac end-to-end check. This uses the user's Steam
-account only in Champagne's SteamCMD prompts and, if the game requires it, in
-the managed Windows Steam client at first launch. Do not share passwords or
-Steam Guard codes in diagnostics.
+## Gate 1: Direct Steam install in Champagne
+
+This is the first account-level test of Champagne's direct Steam download path.
+Use a small Windows game already owned by the test account. Do not buy anything
+for the test. Steam passwords and Guard codes must only be entered in
+Champagne's secure prompts, never in diagnostics or screenshots.
 
 1. Select the `ChampagneAppOnly` Xcode scheme and run Champagne.
 2. In Discover, choose a small Windows game already owned by the test account
@@ -13,7 +15,7 @@ Steam Guard codes in diagnostics.
 4. Confirm Champagne creates the managed game environment and Steam client
    without opening a setup wizard. Apple silicon also needs Rosetta 2 installed
    for Valve's macOS SteamCMD download service.
-5. Confirm Champagne shows a direct download progress bar while Steam's Windows
+5. Confirm Champagne shows direct download progress while Steam's Windows
    client download UI stays closed. Stop if the account cannot install the game;
    do not approve a purchase.
 6. Quit and reopen Champagne during a download. Select the same game again and
@@ -23,43 +25,51 @@ Steam Guard codes in diagnostics.
    downloads the game data again.
 8. Restart Champagne and confirm the installed game remains in the library.
 
-Record the failed step and the visible message. Redact Steam account names and
-any codes from screenshots before sharing them.
+Record the failed step and the visible message. Redact account names and any
+codes from screenshots before sharing them.
 
-## Additional compatibility candidate: Warframe
+## Separate Warframe test: WarZag
 
-Keep Warframe as a separate, later test case. It is free and appears in the
-Steam catalog, so Champagne's first Warframe run should use its Steam source.
-The current compatibility database already includes Warframe as Steam App ID
-230410. It is a much larger install than the first smoke test: Digital
-Extremes lists Windows as the supported desktop OS and 75 GB of storage.
+Warframe is on Champagne's test list, but the preferred route is WarZag. It is a
+separate macOS app with its own game runtime and Digital Extremes installer. A
+successful WarZag run does **not** test Champagne's Wine runtime or its direct
+Steam installer.
 
-WarZag is an unofficial community Mac app, not Digital Extremes' launcher. Its
-README describes a separate Apple silicon/macOS 15+ engine using Wine, FEX, and
-DXMT, then installing Warframe through Digital Extremes' installer. It can use
-the Mac Steam app for sign-in or a Warframe account. That is a distinct setup
-from Champagne's current bundled Wine 11.0 runtime, so success in WarZag does
-not establish that Warframe works in Champagne. Champagne's current catalog
-route for Warframe is Steam; reproducing WarZag's publisher-installer route
-would be a separate feature.
+Champagne's Warframe card links to WarZag's official releases and opens WarZag
+when it is installed. Champagne adds the WarZag app itself to the library when
+it finds `Warzag.app` or `WarZag.app` in `/Applications` or `~/Applications`.
+It does not detect whether Warframe has been installed inside WarZag or mirror
+Warframe's installed/update status.
 
-After the small owned Steam game passes, test Warframe through Champagne:
+1. In Champagne Discover, choose **Get WarZag** on the Warframe card. Download
+   the DMG from the official release page, drag WarZag to Applications, and
+   open it. Its current README lists Apple silicon, macOS 15 or later, and
+   80 GB free disk space as requirements.
+2. Because WarZag is not notarized, macOS requires a one-time first-launch
+   approval in **System Settings → Privacy & Security**. Do not bypass this
+   prompt with terminal commands.
+3. Return to Champagne or relaunch it. Confirm the WarZag launcher appears in
+   the library, then use **Open WarZag** on the Warframe card.
+4. Install and update Warframe through WarZag's Digital Extremes flow. Sign in
+   with its supported Steam or Warframe account route.
+5. Record whether WarZag completes setup, signs in, launches the game, and
+   updates it. Keep those results separate from Champagne compatibility notes.
 
-1. Install Warframe from its Steam listing in Discover. Check download progress,
-   library registration, and whether its first launch requests another Steam
-   sign-in or downloads the game data again.
-2. Launch Warframe from Champagne's library, not from the managed Steam window.
-   Its compatibility profile supplies `--in-process-gpu` for the launcher's
-   CEF display workaround; also check the launcher patch and account sign-in.
-3. Restart Champagne, confirm Warframe remains in the library, then test a
-   later game update.
+## Optional later test: Warframe through Champagne
 
-The Digital Extremes installer route remains a separate publisher-install
-feature and is not currently an in-app install source in Champagne.
+Champagne also offers Warframe's Steam source. This is a separate, optional
+Champagne Wine test, not a step in the WarZag test. Wait until Gate 1 passes
+before spending the additional download time and disk space. If run, record
+Steam's entitlement check, direct download, library registration, first launch,
+sign-in, and a later update as separate observations.
 
-Wait until the small owned Steam game above has passed before spending the
-time and disk space on Warframe. The publisher lists 75 GB; WarZag recommends
-80 GB free.
+## Publisher installer flow
 
-References: [Digital Extremes' Warframe download page](https://www.warframe.com/en/download),
-[WarZag's README](https://github.com/MAlMazrou/warzag#readme).
+Champagne now has an in-app path for a curated publisher page to download a
+Windows `.exe` or `.msi`, ask before running it, and add new game shortcuts to
+the shared library. There is not yet a non-Steam game curated with that source,
+so this flow still needs a specific title before it can be exercised from
+Discover. WarZag is a native macOS app and intentionally uses its own route.
+
+References: [WarZag README](https://github.com/MAlMazrou/warzag#readme),
+[WarZag official releases](https://github.com/MAlMazrou/warzag/releases/latest).

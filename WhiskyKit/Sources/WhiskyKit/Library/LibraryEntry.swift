@@ -36,6 +36,8 @@ public struct LibrarySourceID: RawRepresentable, Hashable, Sendable, Codable {
     public static let pinned = LibrarySourceID(rawValue: "pinned")
     /// Games installed through the Steam client inside a bottle.
     public static let steam = LibrarySourceID(rawValue: "steam")
+    /// Native game launchers provided through WarZag.
+    public static let warZag = LibrarySourceID(rawValue: "warzag")
 }
 
 /// One thing a person can launch, whatever put it there.
@@ -47,6 +49,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         case program(URL)
         /// A Steam app, run through the client so Steam sees it as a launch.
         case steam(appID: Int)
+        /// A native macOS application that owns its own game runtime.
+        case nativeApp(URL)
     }
 
     public let id: String
@@ -57,7 +61,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     /// caches its own banners inside the bottle, so a Steam game shows the art
     /// its store page uses without anything being fetched.
     public let artworkURL: URL?
-    public let bottleURL: URL
+    /// Wine entries belong to a prefix; native game launchers do not.
+    public let bottleURL: URL?
     public let source: LibrarySourceID
     public let launch: Launch
     /// Whether this entry is a storefront client rather than a game.
@@ -74,7 +79,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         name: String,
         iconURL: URL?,
         artworkURL: URL? = nil,
-        bottleURL: URL,
+        bottleURL: URL?,
         source: LibrarySourceID,
         launch: Launch,
         launcher: LauncherType? = nil

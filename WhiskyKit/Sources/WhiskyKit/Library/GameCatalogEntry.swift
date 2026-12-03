@@ -71,9 +71,11 @@ public enum SteamInstallRequests {
 public enum GameInstallSource: Hashable, Sendable, Codable {
     /// Install or claim the title through the user's Steam client.
     case steam(appID: Int)
-    /// Open the publisher's official download page; Champagne never mirrors the
-    /// publisher's installer.
+    /// Use the publisher's official page to download its installer directly to
+    /// the Mac, then run it in Champagne's managed game environment.
     case publisherDownloadPage(URL)
+    /// Use WarZag's independently installed native macOS runtime for Warframe.
+    case warZag
 }
 
 /// A game that can appear in discovery independently of whether it is already
@@ -91,7 +93,7 @@ public struct GameCatalogEntry: Identifiable, Hashable, Sendable, Codable {
     public let compatibilityIssue: String?
     /// ID of the matching compatibility profile in ``GameDBEntry``, if known.
     public let compatibilityProfileID: String?
-    /// One title may be available from Steam and from an official publisher page.
+    /// A title may have more than one official install route.
     public let installSources: [GameInstallSource]
 
     public init(

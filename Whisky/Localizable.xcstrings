@@ -116367,13 +116367,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Browse curated Steam games with Champagne compatibility profiles. Sign in to download eligible games directly in Champagne."
+            "value" : "Browse curated games and install them from supported sources, all in one Champagne library."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Browse curated Steam games with Champagne compatibility profiles. Sign in to download eligible games directly in Champagne."
+            "value" : "Browse curated games and install them from supported sources, all in one Champagne library."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeglądaj wybrane gry i instaluj je z obsługiwanych źródeł — wszystkie znajdziesz w bibliotece Champagne."
           }
         }
       }
@@ -116454,6 +116460,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Visit publisher"
+          }
+        }
+      }
+    },
+    "discover.installInChampagne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install in Champagne"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install in Champagne"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstaluj w Champagne"
+          }
+        }
+      }
+    },
+    "discover.warZag.action.get" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get WarZag"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get WarZag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobierz WarZag"
+          }
+        }
+      }
+    },
+    "discover.warZag.action.open" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open WarZag"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open WarZag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz WarZag"
+          }
+        }
+      }
+    },
+    "discover.warZag.note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WarZag runs Warframe in its own app. Champagne’s compatibility label applies only to its separate install route."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WarZag runs Warframe in its own app. Champagne’s compatibility label applies only to its separate install route."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WarZag uruchamia Warframe we własnej aplikacji. Ocena zgodności w Champagne dotyczy tylko osobnej instalacji w Champagne."
           }
         }
       }

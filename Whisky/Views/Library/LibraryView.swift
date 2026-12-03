@@ -27,8 +27,7 @@ import WhiskyKit
 /// Windows program on a Mac, and it only earns space on screen once there is
 /// more than one of them.
 ///
-/// Entries come from ``LibraryCatalogue``, so Steam games sit beside pinned
-/// programs and a future launcher needs no change here.
+/// Managed Wine entries and installed native launchers share the same grid.
 struct LibraryView: View {
     @EnvironmentObject var bottleVM: BottleVM
     @Binding var selectedBottle: URL?
@@ -145,19 +144,20 @@ struct LibraryView: View {
         if model.state(for: row.item) == .running {
             Button("library.card.stop") { model.stop(row, bottles: bottles) }
         }
-        Divider()
-        if case let .program(url) = row.item.launch {
+        if case let .program(url) = row.item.launch, let bottleURL = row.item.bottleURL {
+            Divider()
             Button("button.showInFinder") {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
-            Button("library.card.unpin", role: .destructive) { unpin(url, in: row.item.bottleURL) }
+            Button("library.card.unpin", role: .destructive) { unpin(url, in: bottleURL) }
         }
-        if !WhiskyApp.usesAppOnlyExperience {
+        if !WhiskyApp.usesAppOnlyExperience, let bottleURL = row.item.bottleURL {
+            Divider()
             // Per-program settings live inside the bottle's own navigation stack,
             // which the library cannot push onto, so this is as close as the menu
             // gets without a deep link into it.
             Button("library.card.configure") {
-                selectedBottle = row.item.bottleURL
+                selectedBottle = bottleURL
             }
         }
     }

@@ -16,12 +16,13 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import AppKit
 import SwiftUI
 import WhiskyKit
 
-/// Curated Steam discovery, seeded with titles that already have a Champagne
-/// compatibility profile. Steam remains responsible for account sign-in and
-/// checking whether the current account can install each title.
+/// Curated game discovery, seeded with titles that already have a Champagne
+/// compatibility profile. Each install route owns its own sign-in and access
+/// checks; WarZag is a separate native route for Warframe.
 struct GameDiscoverView: View {
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var bottleVM: BottleVM
@@ -36,6 +37,7 @@ struct GameDiscoverView: View {
     @StateObject private var steamCMDSession = SteamCMDDownloadSession.shared
     @State private var accountPrompt: SteamAccountPrompt?
     @State private var authenticationPrompt: SteamCMDAuthenticationPrompt?
+    @State private var publisherPrompt: PublisherInstallerPrompt?
 
     private var pendingAppIDs: [Int] {
         SteamInstallRequests.decode(pendingIDsText)
@@ -45,7 +47,21 @@ struct GameDiscoverView: View {
         pendingIDsText = SteamInstallRequests.adding(appID, to: pendingIDsText)
     }
 
-    private static let catalog = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults())
+    private static let catalog: [GameCatalogEntry] = {
+        GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults()).map { game in
+            guard game.id == "warframe" else { return game }
+            return GameCatalogEntry(
+                id: game.id,
+                title: game.title,
+                subtitle: game.subtitle,
+                aliases: game.aliases,
+                compatibilityRating: game.compatibilityRating,
+                compatibilityIssue: game.compatibilityIssue,
+                compatibilityProfileID: game.compatibilityProfileID,
+                installSources: [.warZag] + game.installSources
+            )
+        }
+    }()
 
     private var visibleGames: [GameCatalogEntry] {
         guard !searchText.isEmpty else { return Self.catalog }
@@ -175,6 +191,11 @@ struct GameDiscoverView: View {
                 }
             )
         }
+        .sheet(item: $publisherPrompt) { prompt in
+            PublisherInstallBrowser(gameTitle: prompt.title, pageURL: prompt.pageURL) { installerURL in
+                try await installPublisherInstaller(installerURL, title: prompt.title)
+            }
+        }
     }
 
     private var header: some View {
@@ -284,6 +305,12 @@ struct GameDiscoverView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
+                if game.installSources.contains(.warZag) {
+                    Text("discover.warZag.note")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let issue = game.compatibilityIssue, !issue.isEmpty {
                     Text(issue)
                         .font(.caption)
@@ -326,16 +353,34 @@ struct GameDiscoverView: View {
                         Task { await installSteamGame(appID, title: title, accountName: steamAccountName) }
                     }
                 } label: {
-                    Label("Install in Champagne", systemImage: "arrow.down.circle")
+                    Label("discover.installInChampagne", systemImage: "arrow.down.circle")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)
             }
         case let .publisherDownloadPage(url):
             Button {
-                openURL(url)
+                publisherPrompt = PublisherInstallerPrompt(title: title, pageURL: url)
             } label: {
-                Label("discover.publisherPage", systemImage: "arrow.up.right.square")
+                Label("discover.installInChampagne", systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(installing || bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)
+        case .warZag:
+            Button {
+                if let appURL = WarZagIntegration.installedAppURL {
+                    if !NSWorkspace.shared.open(appURL) {
+                        openURL(WarZagIntegration.releasePageURL)
+                    }
+                } else {
+                    openURL(WarZagIntegration.releasePageURL)
+                }
+            } label: {
+                Label(
+                    WarZagIntegration.installedAppURL == nil
+                        ? "discover.warZag.action.get" : "discover.warZag.action.open",
+                    systemImage: WarZagIntegration.installedAppURL == nil ? "arrow.down.app" : "play.fill"
+                )
             }
             .buttonStyle(.bordered)
         }
@@ -354,30 +399,8 @@ struct GameDiscoverView: View {
                 bottleVM.steamSetupToken = nil
             }
         }
-        var savedURL = bottleVM.managedSteamBottleURL
-        if let saved = savedURL, bottleVM.bottlesList.canDiscardUncreatedReservation(saved) {
-            // A restart may have happened before creation made the directory.
-            // Only clear a reservation that has neither files nor a registry entry.
-            bottleVM.forgetManagedSteamBottle()
-            savedURL = nil
-        }
-        var bottle = savedURL.flatMap { saved in
-            bottleVM.bottles.first { $0.url.standardizedFileURL == saved.standardizedFileURL && $0.isAvailable }
-        }
-        if savedURL != nil && bottle == nil {
-            bottleVM.steamSetupError = "Your Champagne game environment could not be found. Restore or re-import it before installing another game."
-            return
-        }
-        if bottle == nil {
-            bottleVM.steamSetupStatus = "Preparing your game environment…"
-            bottle = await bottleVM.createManagedBottle(
-                bottleName: "Champagne Games", winVersion: .win10, bottleURL: BottleData.defaultBottleDir
-            )
-            guard bottle != nil else { bottleVM.steamSetupStatus = nil; return }
-        }
-        guard let bottle else { bottleVM.steamSetupStatus = nil; return }
-
         do {
+            let bottle = try await managedGameBottle()
             // This environment is dedicated to Steam. Apply the same launcher
             // profile used by the existing Steam orchestrator before either
             // the installer or the client starts.
@@ -446,6 +469,115 @@ struct GameDiscoverView: View {
             }
         }
     }
+
+    /// Reuses Champagne's managed game environment across all supported stores.
+    @MainActor
+    private func managedGameBottle(
+        preparingStatus: String? = "Preparing your game environment…"
+    ) async throws -> Bottle {
+        var savedURL = bottleVM.managedSteamBottleURL
+        if let saved = savedURL, bottleVM.bottlesList.canDiscardUncreatedReservation(saved) {
+            // A restart may have happened before creation made the directory.
+            // Only clear a reservation that has neither files nor a registry entry.
+            bottleVM.forgetManagedSteamBottle()
+            savedURL = nil
+        }
+
+        var bottle = savedURL.flatMap { saved in
+            bottleVM.bottles.first { $0.url.standardizedFileURL == saved.standardizedFileURL && $0.isAvailable }
+        }
+        if savedURL != nil && bottle == nil {
+            throw NSError(domain: "ChampagneGameInstall", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Your Champagne game environment could not be found. Restore or re-import it before installing another game."
+            ])
+        }
+        if bottle == nil {
+            bottleVM.steamSetupStatus = preparingStatus
+            bottle = await bottleVM.createManagedBottle(
+                bottleName: "Champagne Games", winVersion: .win10, bottleURL: BottleData.defaultBottleDir
+            )
+        }
+        guard let bottle else {
+            throw NSError(domain: "ChampagneGameInstall", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "Champagne could not prepare its game environment. Please try again."
+            ])
+        }
+        return bottle
+    }
+
+    @MainActor
+    private func installPublisherInstaller(_ installerURL: URL, title: String) async throws -> String {
+        guard !installing, bottleVM.steamSetupToken == nil, !steamCMDSession.isRunning else {
+            throw NSError(domain: "ChampagnePublisherInstall", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Another game installation is already in progress. Wait for it to finish, then try again."
+            ])
+        }
+        installing = true
+        defer { installing = false }
+
+        let fileExtension = installerURL.pathExtension.lowercased()
+        let handle = try FileHandle(forReadingFrom: installerURL)
+        let signature = try handle.read(upToCount: 8) ?? Data()
+        try handle.close()
+        let isValidInstaller: Bool
+        switch fileExtension {
+        case "exe":
+            isValidInstaller = signature.starts(with: [0x4d, 0x5a])
+        case "msi":
+            isValidInstaller = signature.starts(with: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+        default:
+            isValidInstaller = false
+        }
+        guard isValidInstaller else {
+            throw NSError(domain: "ChampagnePublisherInstall", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "The downloaded file does not look like a Windows .exe or .msi installer."
+            ])
+        }
+
+        let bottle = try await managedGameBottle(preparingStatus: nil)
+        await bottle.updateInstalledPrograms()
+        let existingProgramURLs = Set(bottle.programs.map(\.url))
+        let result: Wine.ProgramRunResult
+        if fileExtension == "msi" {
+            let windowsInstallerPath = "Z:" + installerURL.standardizedFileURL.path(percentEncoded: false)
+                .replacingOccurrences(of: "/", with: "\\")
+            let msiexecURL = bottle.url.appending(path: "drive_c/windows/system32/msiexec.exe")
+            result = try await Wine.runProgram(
+                at: msiexecURL, args: ["/i", windowsInstallerPath], bottle: bottle, waitForExit: true
+            )
+        } else {
+            result = try await Wine.runProgram(at: installerURL, args: [], bottle: bottle, waitForExit: true)
+        }
+        guard result.exitCode == 0 else {
+            throw NSError(domain: "ChampagnePublisherInstall", code: 3, userInfo: [
+                NSLocalizedDescriptionKey: "The \(title) installer exited before completing. You can retry from the publisher page."
+            ])
+        }
+
+        await bottle.updateInstalledPrograms()
+        let newStartMenuPrograms = bottle.getStartMenuPrograms().filter { !existingProgramURLs.contains($0.url) }
+        let newPrograms = bottle.programs.filter { !existingProgramURLs.contains($0.url) }
+        let titleMatches = newPrograms.filter {
+            $0.url.deletingPathExtension().lastPathComponent.localizedCaseInsensitiveContains(title)
+        }
+        let programsToPin = newStartMenuPrograms.isEmpty ? titleMatches : newStartMenuPrograms
+        for program in programsToPin where !program.pinned {
+            program.pinned = true
+        }
+        bottleVM.loadBottles()
+
+        if programsToPin.isEmpty {
+            return "The installer finished, but it did not create a new Start Menu shortcut or an obvious game executable. Champagne could not add \(title) to your library automatically."
+        }
+        let names = programsToPin.map { $0.name.replacingOccurrences(of: ".exe", with: "") }
+        return "Installed \(title) and added \(names.joined(separator: ", ")) to your library."
+    }
+}
+
+private struct PublisherInstallerPrompt: Identifiable {
+    let title: String
+    let pageURL: URL
+    var id: String { title + pageURL.absoluteString }
 }
 
 private struct SteamAccountPrompt: Identifiable {
