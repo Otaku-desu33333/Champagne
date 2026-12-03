@@ -167,8 +167,8 @@
 			isa = PBXContainerItemProxy;
 			containerPortal = 6E40494A29CCA19C006E3F1B /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = D8DCC36B1A9651B209323538;
-			remoteInfo = WhiskyUITests;
+			remoteGlobalIDString = 6E40495129CCA19C006E3F1B;
+			remoteInfo = Whisky;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -784,7 +784,6 @@
 			);
 			dependencies = (
 				6EFDF6552AAE2DA800EF622F /* PBXTargetDependency */,
-				1920C7734DE02CDDB7408034 /* PBXTargetDependency */,
 			);
 			name = Whisky;
 			packageProductDependencies = (
@@ -850,6 +849,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				1920C7734DE02CDDB7408034 /* PBXTargetDependency */,
 			);
 			name = WhiskyUITests;
 			productName = WhiskyUITests;
@@ -1157,8 +1157,8 @@
 /* Begin PBXTargetDependency section */
 		1920C7734DE02CDDB7408034 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			name = WhiskyUITests;
-			target = D8DCC36B1A9651B209323538 /* WhiskyUITests */;
+			name = Whisky;
+			target = 6E40495129CCA19C006E3F1B /* Whisky */;
 			targetProxy = F102D9C9FCD3FECFDC6A52E7 /* PBXContainerItemProxy */;
 		};
 		6EFDF6552AAE2DA800EF622F /* PBXTargetDependency */ = {

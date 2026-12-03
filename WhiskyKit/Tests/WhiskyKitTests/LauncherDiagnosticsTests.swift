@@ -393,7 +393,8 @@ final class LauncherDiagnosticsTests: XCTestCase {
         // DXVK should be auto-enabled because Rockstar requires it
         // DLL overrides are now composed per-DLL via DLLOverrideResolver (sorted alphabetically).
         // No runtime under test means no GPTK payload, so d3d12 is left alone.
-        XCTAssertEqual(env["WINEDLLOVERRIDES"], "d3d10core=n,b;d3d11=n,b;d3d9=n,b;dxgi=n,b")
+        // winemetal remains builtin for DXMT's unixlib bridge.
+        XCTAssertEqual(env["WINEDLLOVERRIDES"], "d3d10core=n,b;d3d11=n,b;d3d9=n,b;dxgi=n,b;winemetal=b")
     }
 
     func testAutoEnableDXVKNotTriggeredForSteam() throws {
