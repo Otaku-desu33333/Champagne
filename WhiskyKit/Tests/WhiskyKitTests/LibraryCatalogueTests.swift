@@ -41,6 +41,24 @@ struct LibraryCatalogueTests {
         #expect(sources["warframe"] == [.steam(appID: 230_410)])
     }
 
+    @Test("Priority upcoming games have official routes and no assumed rating")
+    func priorityUpcomingGamesAreUnratedAndRouted() throws {
+        let targets = GameCatalogSeed.priorityTargets
+
+        #expect(targets.map(\.id) == ["ananta", "silver-palace"])
+        let ananta = try #require(targets.first { $0.id == "ananta" })
+        #expect(ananta.installSources == [.steam(appID: 4_814_120)])
+        #expect(ananta.compatibilityRating == nil)
+        #expect(ananta.compatibilityProfileID == nil)
+
+        let silverPalace = try #require(targets.first { $0.id == "silver-palace" })
+        #expect(silverPalace.installSources == [
+            .publisherDownloadPage(URL(string: "https://silverpalace.elementagames.com/en-us/")!)
+        ])
+        #expect(silverPalace.compatibilityRating == nil)
+        #expect(silverPalace.compatibilityProfileID == nil)
+    }
+
     @Test("Interrupted Steam setup retries even if the client file exists")
     func steamSetupMarkerSurvivesNewInstance() throws {
         let suite = "champagne.setup-test.\(UUID().uuidString)"

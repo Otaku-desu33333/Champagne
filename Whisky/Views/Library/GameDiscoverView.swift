@@ -20,9 +20,9 @@ import AppKit
 import SwiftUI
 import WhiskyKit
 
-/// Curated game discovery, seeded with titles that already have a Champagne
-/// compatibility profile. Each install route owns its own sign-in and access
-/// checks; WarZag is a separate native route for Warframe.
+/// Curated game discovery, led by Champagne's current priority test targets.
+/// Each install route owns its own sign-in and access checks; WarZag is a
+/// separate native route for Warframe.
 struct GameDiscoverView: View {
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var bottleVM: BottleVM
@@ -48,7 +48,11 @@ struct GameDiscoverView: View {
     }
 
     private static let catalog: [GameCatalogEntry] = {
-        var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults()).map { game in
+        let priorityGames = GameCatalogSeed.priorityTargets
+        let priorityIDs = Set(priorityGames.map(\.id))
+        var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults())
+            .filter { !priorityIDs.contains($0.id) }
+            .map { game in
             guard game.id == "warframe" else { return game }
             return GameCatalogEntry(
                 id: game.id,
@@ -62,7 +66,10 @@ struct GameDiscoverView: View {
             )
         }
         games.append(GameCatalogSeed.publisherInstallSmokeTest)
-        return games.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        let supplementalGames = games.sorted {
+            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+        return priorityGames + supplementalGames
     }()
 
     private var visibleGames: [GameCatalogEntry] {

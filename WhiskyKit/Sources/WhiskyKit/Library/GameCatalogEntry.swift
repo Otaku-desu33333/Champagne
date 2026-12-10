@@ -117,10 +117,27 @@ public struct GameCatalogEntry: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-/// Creates a starter discovery list from the curated compatibility database.
-/// It is intentionally not treated as the whole Steam catalog: it only adds
-/// Steam titles for which Champagne already has a compatibility profile.
+/// Curated starter entries for priority targets and known compatibility
+/// profiles. This is intentionally not the whole Steam catalog.
 public enum GameCatalogSeed {
+    /// Highest-priority upcoming games for the Champagne launch test list.
+    /// These stay unrated until they have been exercised in Champagne.
+    public static let priorityTargets = [
+        GameCatalogEntry(
+            id: "ananta",
+            title: "ANANTA",
+            aliases: ["Ananta"],
+            installSources: [.steam(appID: 4_814_120)]
+        ),
+        GameCatalogEntry(
+            id: "silver-palace",
+            title: "Silver Palace",
+            installSources: [
+                .publisherDownloadPage(URL(string: "https://silverpalace.elementagames.com/en-us/")!)
+            ]
+        )
+    ]
+
     /// A free, cross-platform title with an official Windows installer and a
     /// Steam listing. It exercises both acquisition routes without implying
     /// that Champagne's Wine runtime has been tested with the game.
