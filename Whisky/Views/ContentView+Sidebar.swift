@@ -102,18 +102,23 @@ extension ContentView {
             selected = nil
             selectedPage = .library
         } label: {
-            Label("library.title", systemImage: "square.grid.2x2")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            Label {
+                Text("library.title")
+                    .foregroundStyle(isLibrarySelected ? Color.primary : Color.secondary)
+            } icon: {
+                Image(systemName: "square.grid.2x2")
+                    .foregroundStyle(isLibrarySelected ? ChampagneTheme.accent : Color.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(selected == nil && selectedPage == .library
-                    ? AnyShapeStyle(.selection)
-                    : AnyShapeStyle(.clear))
-        )
+        .listRowBackground(navigationSelection(isSelected: isLibrarySelected))
         .accessibilityIdentifier("sidebar.library")
+    }
+
+    private var isLibrarySelected: Bool {
+        selected == nil && selectedPage == .library
     }
 
     var discoverRow: some View {
@@ -121,18 +126,47 @@ extension ContentView {
             selected = nil
             selectedPage = .discover
         } label: {
-            Label("discover.title", systemImage: "sparkles")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            Label {
+                Text("discover.title")
+                    .foregroundStyle(isDiscoverSelected ? Color.primary : Color.secondary)
+            } icon: {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(isDiscoverSelected ? ChampagneTheme.accent : Color.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(selected == nil && selectedPage == .discover
-                    ? AnyShapeStyle(.selection)
-                    : AnyShapeStyle(.clear))
-        )
+        .listRowBackground(navigationSelection(isSelected: isDiscoverSelected))
         .accessibilityIdentifier("sidebar.discover")
+    }
+
+    private var isDiscoverSelected: Bool {
+        selected == nil && selectedPage == .discover
+    }
+
+    @ViewBuilder
+    private func navigationSelection(isSelected: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        if isSelected {
+            if #available(macOS 26.0, *) {
+                shape
+                    .fill(ChampagneTheme.accent.opacity(0.14))
+                    .glassEffect(.regular, in: shape)
+                    .overlay {
+                        shape.strokeBorder(ChampagneTheme.accent.opacity(0.34), lineWidth: 1)
+                    }
+            } else {
+                shape
+                    .fill(.ultraThinMaterial)
+                    .overlay { shape.fill(ChampagneTheme.accent.opacity(0.14)) }
+                    .overlay {
+                        shape.strokeBorder(ChampagneTheme.accent.opacity(0.34), lineWidth: 1)
+                    }
+            }
+        } else {
+            Color.clear
+        }
     }
 
     @ViewBuilder

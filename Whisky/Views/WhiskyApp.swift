@@ -155,6 +155,8 @@ struct WhiskyApp: App {
     var body: some Scene {
         WindowGroup(id: Self.mainWindowID) {
             ContentView(showSetup: $showSetup)
+                .tint(ChampagneTheme.accent)
+                .preferredColorScheme(.dark)
                 // Wide enough for two columns of library cards next to the
                 // sidebar. At 600 the grid could only ever draw one.
                 .frame(minWidth: ViewWidth.window, minHeight: 316)

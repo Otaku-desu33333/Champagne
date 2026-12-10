@@ -168,12 +168,15 @@ struct LibraryCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.white.opacity(isActive ? 0.22 : 0.08), lineWidth: 1)
+                .strokeBorder(
+                    isActive ? ChampagneTheme.accent.opacity(0.62) : .white.opacity(0.08),
+                    lineWidth: isActive ? 1.5 : 1
+                )
         }
         .overlay {
             if isFocused {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                    .strokeBorder(ChampagneTheme.accent, lineWidth: 2)
             }
         }
         .shadow(color: .black.opacity(isActive ? 0.28 : 0.16), radius: isActive ? 10 : 5, y: 3)

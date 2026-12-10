@@ -22,6 +22,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WhiskyKit
 
+/// Shared visual tokens for Champagne's app-only game launcher.
+enum ChampagneTheme {
+    static let accent = Color.accentColor
+    static let canvas = Color(red: 0.024, green: 0.035, blue: 0.055)
+    static let cardSurface = Color(red: 0.055, green: 0.075, blue: 0.11)
+    static let separator = Color.white.opacity(0.09)
+}
+
 enum ContentViewPage: Hashable {
     case discover
     case library
@@ -50,6 +58,7 @@ struct ContentView: View {
         } detail: {
             detail
         }
+        .background(ChampagneTheme.canvas.ignoresSafeArea())
         .toast($toast)
         .onReceive(NotificationCenter.default.publisher(for: .zombieProcessesCleaned)) { notification in
             if let count = notification.userInfo?["count"] as? Int, count > 0 {

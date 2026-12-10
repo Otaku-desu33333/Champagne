@@ -287,9 +287,13 @@ struct GameDiscoverView: View {
             HStack(alignment: .top) {
                 Image(systemName: "gamecontroller.fill")
                     .font(.title2)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(ChampagneTheme.accent)
                     .frame(width: 48, height: 48)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .background(ChampagneTheme.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(ChampagneTheme.accent.opacity(0.22), lineWidth: 1)
+                    }
 
                 Spacer(minLength: 8)
 
@@ -352,11 +356,25 @@ struct GameDiscoverView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 210, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(ChampagneTheme.cardSurface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [.white.opacity(0.035), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(.quaternary, lineWidth: 1)
+                .strokeBorder(ChampagneTheme.separator, lineWidth: 1)
         }
+        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
     }
 
     @ViewBuilder
