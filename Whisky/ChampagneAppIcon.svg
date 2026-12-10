@@ -8,13 +8,6 @@
   </defs>
   <path fill="#FFFFFF" d="M0 0h1024v500c-73 21-141 4-221-20-141-43-242 20-385 44-143 24-263-7-418-36z"/>
   <path fill="url(#champagne)" d="M0 488c155 29 275 60 418 36 143-24 244-87 385-44 80 24 148 41 221 20v524H0z"/>
-  <g fill="#FFFFFF" stroke="#C99725" stroke-width="7">
-    <circle cx="90" cy="466" r="15"/>
-    <circle cx="320" cy="491" r="13"/>
-    <circle cx="560" cy="457" r="15"/>
-    <circle cx="790" cy="443" r="16"/>
-    <circle cx="965" cy="460" r="14"/>
-  </g>
   <path d="M746 330C679 267 596 232 510 232 352 232 224 360 224 520s128 280 286 280c86 0 169-35 236-100" fill="none" stroke="#000000" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
   <g fill="#FFF4C8" fill-opacity="0.38" stroke="#FFF9E5" stroke-opacity="0.50" stroke-width="5">
     <circle cx="105" cy="582" r="13"/>
