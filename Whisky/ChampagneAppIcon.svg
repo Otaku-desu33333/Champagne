@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="champagne" x1="0" y1="0" x2="0.95" y2="1">
+      <stop offset="0" stop-color="#F7D873"/>
+      <stop offset="0.56" stop-color="#EDC04B"/>
+      <stop offset="1" stop-color="#DCA62B"/>
+    </linearGradient>
+  </defs>
+  <path fill="#FFFFFF" d="M0 0h1024v500c-73 21-141 4-221-20-141-43-242 20-385 44-143 24-263-7-418-36z"/>
+  <path fill="url(#champagne)" d="M0 488c155 29 275 60 418 36 143-24 244-87 385-44 80 24 148 41 221 20v524H0z"/>
+  <g fill="#FFFFFF" stroke="#C99725" stroke-width="7">
+    <circle cx="828" cy="328" r="23"/>
+    <circle cx="879" cy="271" r="15"/>
+    <circle cx="917" cy="214" r="25"/>
+    <circle cx="807" cy="403" r="11"/>
+  </g>
+  <path d="M746 330C679 267 596 232 510 232 352 232 224 360 224 520s128 280 286 280c86 0 169-35 236-100" fill="none" stroke="#000000" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
