@@ -44,6 +44,10 @@ struct LibraryView: View {
 
     private var bottles: [Bottle] { bottleVM.bottles.filter(\.isAvailable) }
 
+    private var sortOptions: [LibrarySort] {
+        LibrarySort.allCases.filter { !WhiskyApp.usesAppOnlyExperience || $0 != .bottle }
+    }
+
     private var visible: [LibraryRow] {
         guard !search.isEmpty else { return model.rows }
         return model.rows.filter { $0.item.name.localizedCaseInsensitiveContains(search) }
@@ -80,7 +84,9 @@ struct LibraryView: View {
             }
         }
         .onChange(of: sort, initial: true) {
-            model.sort = sort
+            let effectiveSort = WhiskyApp.usesAppOnlyExperience && sort == .bottle ? .recent : sort
+            model.sort = effectiveSort
+            if sort != effectiveSort { sort = effectiveSort }
         }
         .onDisappear {
             model.stopTracking()
@@ -102,7 +108,7 @@ struct LibraryView: View {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Picker("library.sort", selection: $sort) {
-                    ForEach(LibrarySort.allCases) { option in
+                    ForEach(sortOptions) { option in
                         Text(option.label).tag(option)
                     }
                 }

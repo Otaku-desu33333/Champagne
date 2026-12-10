@@ -285,29 +285,23 @@ struct GameDiscoverView: View {
     private func gameCard(_ game: GameCatalogEntry) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
-                Image(systemName: "gamecontroller.fill")
-                    .font(.title2)
-                    .foregroundStyle(ChampagneTheme.accent)
-                    .frame(width: 48, height: 48)
-                    .background(ChampagneTheme.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(ChampagneTheme.accent.opacity(0.22), lineWidth: 1)
-                    }
+                gameArtwork(for: game)
 
                 Spacer(minLength: 8)
 
-                if let rating = game.compatibilityRating {
-                    Label(rating.displayName, systemImage: rating.systemImage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .labelStyle(.titleAndIcon)
-                        .lineLimit(1)
-                } else {
-                    Label("discover.notTested", systemImage: "questionmark.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                VStack(alignment: .trailing, spacing: 8) {
+                    if let rating = game.compatibilityRating {
+                        Label(rating.displayName, systemImage: rating.systemImage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    } else {
+                        Label("discover.notTested", systemImage: "questionmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    GameNotesButton(notes: notes(for: game))
                 }
             }
 
@@ -322,18 +316,6 @@ struct GameDiscoverView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
-                }
-                if game.installSources.contains(.warZag) {
-                    Text("discover.warZag.note")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let issue = game.compatibilityIssue, !issue.isEmpty {
-                    Text(issue)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -355,7 +337,7 @@ struct GameDiscoverView: View {
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 210, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(ChampagneTheme.cardSurface)
@@ -375,6 +357,67 @@ struct GameDiscoverView: View {
                 .strokeBorder(ChampagneTheme.separator, lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+    }
+
+    private func gameArtwork(for game: GameCatalogEntry) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Group {
+            if let url = steamArtworkURL(for: game) {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    gameArtworkFallback(for: game)
+                }
+            } else {
+                gameArtworkFallback(for: game)
+            }
+        }
+        .frame(width: 54, height: 54)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(ChampagneTheme.accent.opacity(0.3), lineWidth: 1) }
+        .accessibilityHidden(true)
+    }
+
+    private func steamArtworkURL(for game: GameCatalogEntry) -> URL? {
+        guard let appID = game.installSources.compactMap({ source -> Int? in
+            guard case let .steam(appID) = source else { return nil }
+            return appID
+        }).first else { return nil }
+        if game.id == "ananta" {
+            // Steam uses a content-hashed path for ANANTA's current header art.
+            return URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4814120/72a93e44443ca5a6178cad227d4889de6d84c160/header.jpg?t=1796826326")
+        }
+        return URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/\(appID)/header.jpg")
+    }
+
+    private func gameArtworkFallback(for game: GameCatalogEntry) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(ChampagneTheme.accent.opacity(0.16))
+            Image(systemName: fallbackSymbol(for: game))
+                .font(.title2)
+                .foregroundStyle(ChampagneTheme.accent)
+        }
+    }
+
+    private func fallbackSymbol(for game: GameCatalogEntry) -> String {
+        switch game.id {
+        case "ananta": "building.2.fill"
+        case "silver-palace": "sparkles"
+        case "supertux": "snowflake"
+        default: "gamecontroller.fill"
+        }
+    }
+
+    private func notes(for game: GameCatalogEntry) -> String {
+        var notes: [String] = []
+        if let issue = game.compatibilityIssue?.trimmingCharacters(in: .whitespacesAndNewlines), !issue.isEmpty {
+            notes.append(issue)
+        }
+        if game.installSources.contains(.warZag) {
+            notes.append(String(localized: "discover.warZag.note"))
+        }
+        return notes.isEmpty ? String(localized: "discover.noNotes") : notes.joined(separator: "\n\n")
     }
 
     @ViewBuilder
@@ -612,6 +655,35 @@ struct GameDiscoverView: View {
         }
         let names = programsToPin.map { $0.name.replacingOccurrences(of: ".exe", with: "") }
         return "Installed \(title) and added \(names.joined(separator: ", ")) to your library."
+    }
+}
+
+private struct GameNotesButton: View {
+    let notes: String
+    @State private var isShowingNotes = false
+
+    var body: some View {
+        Button {
+            isShowingNotes = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(notes)
+        .accessibilityLabel(Text("discover.notes"))
+        .accessibilityHint(Text("discover.notes.hint"))
+        .popover(isPresented: $isShowingNotes, arrowEdge: .top) {
+            Text(notes)
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: 280, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+        }
     }
 }
 

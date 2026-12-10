@@ -116552,6 +116552,30 @@
         }
       }
     },
+    "discover.notes" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Game notes" } },
+        "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "Game notes" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Note del gioco" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Notatki do gry" } }
+      }
+    },
+    "discover.notes.hint" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hover to preview, or click to open notes." } },
+        "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "Hover to preview, or click to open notes." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Passa il puntatore per un'anteprima o fai clic per aprire le note." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Najedź, aby zobaczyć podgląd, lub kliknij, aby otworzyć notatki." } }
+      }
+    },
+    "discover.noNotes" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No notes." } },
+        "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "No notes." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Nessuna nota." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Brak notatek." } }
+      }
+    },
     "discover.warZag.action.get" : {
       "localizations" : {
         "en" : {

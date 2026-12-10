@@ -11,7 +11,7 @@ for navigation and small floating actions.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Accent | `#4F78AC` | System tint, selected navigation, keyboard focus |
+| Accent | `#4F78AC` | Brand tint, selected navigation, keyboard focus |
 | Canvas | `#06090E` | Main window background |
 | Card surface | `#0E131C` | Catalog content with text and install controls |
 | Separator | white at 9% | Quiet card outlines |
@@ -21,8 +21,10 @@ for navigation and small floating actions.
 - Keep Discover and Library inside the standard macOS split view and toolbar.
 - Use Liquid Glass sparingly on selected navigation and compact status/actions;
   use an ultra-thin material fallback on macOS 15.
-- Keep game cards opaque and artwork-led so game names, compatibility notes,
-  and install actions stay legible.
+- Keep game cards opaque and artwork-led so game names, status, and install
+  actions stay legible. Put compatibility notes behind a consistent info button.
+- Use Steam's store header art for Steam entries, with a title-aware symbol
+  fallback when art is missing or a game is publisher-only.
 - Use short ease-out motion for hover and focus. Do not make hover the only way
   to reveal an action; preserve keyboard activation and visible focus.
 - Respect the system's reduced-transparency and reduced-motion behavior by

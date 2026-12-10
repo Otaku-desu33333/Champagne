@@ -24,7 +24,9 @@ import WhiskyKit
 
 /// Shared visual tokens for Champagne's app-only game launcher.
 enum ChampagneTheme {
-    static let accent = Color.accentColor
+    // Use a fixed brand color; Color.accentColor can resolve to the user's
+    // system pink/orange and caused Champagne's controls to ignore the palette.
+    static let accent = Color(red: 0.310, green: 0.471, blue: 0.675)
     static let canvas = Color(red: 0.024, green: 0.035, blue: 0.055)
     static let cardSurface = Color(red: 0.055, green: 0.075, blue: 0.11)
     static let separator = Color.white.opacity(0.09)

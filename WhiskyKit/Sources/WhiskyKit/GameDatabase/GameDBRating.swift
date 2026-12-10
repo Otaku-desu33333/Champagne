@@ -74,7 +74,7 @@ public enum CompatibilityRating: String, Codable, Hashable, Sendable, CaseIterab
         case .works:
             "checkmark.circle"
         case .playable:
-            "exclamationmark.triangle"
+            "play.circle"
         case .unverified:
             "questionmark.circle"
         case .broken:
