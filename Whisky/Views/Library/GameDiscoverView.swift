@@ -53,18 +53,18 @@ struct GameDiscoverView: View {
         var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults())
             .filter { !priorityIDs.contains($0.id) }
             .map { game in
-            guard game.id == "warframe" else { return game }
-            return GameCatalogEntry(
-                id: game.id,
-                title: game.title,
-                subtitle: game.subtitle,
-                aliases: game.aliases,
-                compatibilityRating: game.compatibilityRating,
-                compatibilityIssue: game.compatibilityIssue,
-                compatibilityProfileID: game.compatibilityProfileID,
-                installSources: [.warZag] + game.installSources
-            )
-        }
+                guard game.id == "warframe" else { return game }
+                return GameCatalogEntry(
+                    id: game.id,
+                    title: game.title,
+                    subtitle: game.subtitle,
+                    aliases: game.aliases,
+                    compatibilityRating: game.compatibilityRating,
+                    compatibilityIssue: game.compatibilityIssue,
+                    compatibilityProfileID: game.compatibilityProfileID,
+                    installSources: [.warZag] + game.installSources
+                )
+            }
         games.append(GameCatalogSeed.publisherInstallSmokeTest)
         let supplementalGames = games.sorted {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
