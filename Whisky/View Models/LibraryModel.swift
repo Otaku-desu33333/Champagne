@@ -18,6 +18,7 @@
 
 import AppKit
 import Combine
+import CoreServices
 import CryptoKit
 import Foundation
 import WhiskyKit
@@ -344,13 +345,20 @@ extension LibraryModel {
     }
 }
 
-/// The user keeps WarZag's separate ARM64 runtime but can launch it from the
-/// same game library as titles installed in Champagne.
+/// Champagne acquires WarZag's official app package and keeps it in a managed
+/// launcher folder. WarZag still owns its separate game runtime and UI.
 enum WarZagIntegration {
-    static let releasePageURL = URL(string: "https://github.com/MAlMazrou/warzag/releases/latest")!
+    private static let releaseAPIURL = URL(string: "https://api.github.com/repos/MAlMazrou/warzag/releases/latest")!
+    private static let assetName = "Warzag.dmg"
+
+    static var managedApplicationsDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Applications/Champagne Launchers/WarZag", directoryHint: .isDirectory)
+    }
 
     static var installedAppURL: URL? {
-        let applicationDirectories = FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
+        let applicationDirectories = [managedApplicationsDirectory]
+            + FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
             + FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask)
         let candidates = applicationDirectories.flatMap { directory in
             ["Warzag.app", "WarZag.app"].map { directory.appending(path: $0, directoryHint: .isDirectory) }
@@ -370,6 +378,170 @@ enum WarZagIntegration {
             source: .warZag,
             launch: .nativeApp(appURL)
         )
+    }
+
+    static func install() async throws -> URL {
+        let workDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "Champagne-WarZag-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workDirectory) }
+
+        var request = URLRequest(url: releaseAPIURL)
+        request.setValue("Champagne", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (releaseData, releaseResponse) = try await URLSession.shared.data(for: request)
+        guard let releaseHTTP = releaseResponse as? HTTPURLResponse,
+              releaseHTTP.statusCode == 200,
+              releaseHTTP.url?.host == "api.github.com" else {
+            throw installError("Champagne couldn’t read WarZag’s official release details.")
+        }
+
+        let release = try JSONDecoder().decode(WarZagRelease.self, from: releaseData)
+        guard !release.prerelease,
+              let asset = release.assets.first(where: { $0.name == assetName }),
+              let checksum = asset.digest,
+              checksum.lowercased().hasPrefix("sha256:") else {
+            throw installError("WarZag’s latest stable release doesn’t include its expected app image and checksum.")
+        }
+        guard let assetURL = URL(string: asset.browserDownloadURL),
+              assetURL.scheme == "https",
+              assetURL.host == "github.com",
+              assetURL.path == "/MAlMazrou/warzag/releases/download/\(release.tagName)/\(assetName)" else {
+            throw installError("WarZag’s official release returned an unexpected app address.")
+        }
+
+        let (temporaryURL, assetResponse) = try await URLSession.shared.download(from: assetURL)
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
+        guard let assetHTTP = assetResponse as? HTTPURLResponse,
+              assetHTTP.statusCode == 200,
+              let finalURL = assetHTTP.url,
+              finalURL.scheme == "https",
+              let host = finalURL.host,
+              host == "githubusercontent.com" || host.hasSuffix(".githubusercontent.com") else {
+            throw installError("WarZag’s app image didn’t finish from an official GitHub download address.")
+        }
+
+        let downloadedSize = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)[.size] as? NSNumber
+        guard downloadedSize?.int64Value == asset.size else {
+            throw installError("WarZag’s app image was incomplete. Try again.")
+        }
+        let downloadedDigest = SHA256.hash(data: try Data(contentsOf: temporaryURL))
+            .map { String(format: "%02x", $0) }.joined()
+        guard downloadedDigest == String(checksum.dropFirst("sha256:".count)).lowercased() else {
+            throw installError("WarZag’s app image failed its SHA-256 check.")
+        }
+
+        let imageURL = workDirectory.appending(path: assetName)
+        try FileManager.default.moveItem(at: temporaryURL, to: imageURL)
+        let mountPoint = workDirectory.appending(path: "mounted", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        let mount = Process()
+        mount.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        mount.arguments = ["attach", "-quiet", "-readonly", "-nobrowse", "-mountpoint", mountPoint.path, imageURL.path]
+        try mount.run()
+        mount.waitUntilExit()
+        guard mount.terminationStatus == 0 else {
+            throw installError("Champagne couldn’t open WarZag’s official app image.")
+        }
+        defer {
+            let detach = Process()
+            detach.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            detach.arguments = ["detach", "-quiet", mountPoint.path]
+            do {
+                try detach.run()
+                detach.waitUntilExit()
+            } catch {}
+        }
+
+        guard let appSourceURL = appBundle(in: mountPoint) else {
+            throw installError("WarZag’s app image didn’t contain the expected Warzag app.")
+        }
+        try FileManager.default.createDirectory(at: managedApplicationsDirectory, withIntermediateDirectories: true)
+        let appURL = managedApplicationsDirectory.appending(path: "Warzag.app", directoryHint: .isDirectory)
+        guard !FileManager.default.fileExists(atPath: appURL.path) else {
+            throw installError("WarZag already exists in Champagne’s managed launcher folder.")
+        }
+        do {
+            try FileManager.default.copyItem(at: appSourceURL, to: appURL)
+        } catch {
+            try? FileManager.default.removeItem(at: appURL)
+            throw error
+        }
+        guard let bundle = Bundle(url: appURL),
+              bundle.bundleIdentifier?.isEmpty == false,
+              let executableURL = bundle.executableURL,
+              FileManager.default.isExecutableFile(atPath: executableURL.path) else {
+            try? FileManager.default.removeItem(at: appURL)
+            throw installError("The installed WarZag app failed its bundle check.")
+        }
+        do {
+            try markQuarantined(appURL, downloadedFrom: assetURL)
+        } catch {
+            try? FileManager.default.removeItem(at: appURL)
+            throw installError("Champagne couldn’t preserve macOS’s first-launch security check for WarZag.")
+        }
+        return appURL
+    }
+
+    private static func appBundle(in directory: URL) -> URL? {
+        let children = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )?.compactMap { $0 as? URL } ?? []
+        return ([directory] + children).first { url in
+            guard url.pathExtension == "app", url.lastPathComponent.lowercased() == "warzag.app",
+                  let bundle = Bundle(url: url), bundle.bundleIdentifier?.isEmpty == false,
+                  let executableURL = bundle.executableURL else { return false }
+            return FileManager.default.isExecutableFile(atPath: executableURL.path)
+        }
+    }
+
+    private static func installError(_ message: String) -> NSError {
+        NSError(domain: "ChampagneWarZagInstall", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    private static func markQuarantined(_ appURL: URL, downloadedFrom sourceURL: URL) throws {
+        var appURL = appURL
+        var values = URLResourceValues()
+        values.quarantineProperties = [
+            kLSQuarantineAgentNameKey as String: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+                ?? "Champagne",
+            kLSQuarantineAgentBundleIdentifierKey as String: Bundle.main.bundleIdentifier ?? "Champagne",
+            kLSQuarantineTypeKey as String: kLSQuarantineTypeWebDownload as String,
+            kLSQuarantineDataURLKey as String: sourceURL.absoluteString,
+            kLSQuarantineOriginURLKey as String: "https://github.com/MAlMazrou/warzag/releases/latest"
+        ]
+        try appURL.setResourceValues(values)
+        guard try appURL.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties != nil else {
+            throw installError("The app image didn’t retain macOS quarantine metadata.")
+        }
+    }
+
+    private struct WarZagRelease: Decodable {
+        let tagName: String
+        let prerelease: Bool
+        let assets: [WarZagReleaseAsset]
+
+        enum CodingKeys: String, CodingKey {
+            case tagName = "tag_name"
+            case prerelease
+            case assets
+        }
+    }
+
+    private struct WarZagReleaseAsset: Decodable {
+        let name: String
+        let browserDownloadURL: String
+        let digest: String?
+        let size: Int64
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case browserDownloadURL = "browser_download_url"
+            case digest
+            case size
+        }
     }
 }
 

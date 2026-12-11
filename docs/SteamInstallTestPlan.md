@@ -110,24 +110,26 @@ Extremes installer. Champagne's target is to own its package download and
 installation, then open its native UI from the Warframe card. A successful
 WarZag run does **not** test Champagne's Wine runtime or Steam client install flow.
 
-Champagne's Warframe card links to WarZag's official releases and opens WarZag
-when it is installed. Champagne adds the WarZag app itself to the library when
-it finds `Warzag.app` or `WarZag.app` in `/Applications` or `~/Applications`.
-It does not detect whether Warframe has been installed inside WarZag or mirror
-Warframe's installed/update status.
+Champagne downloads the official stable `Warzag.dmg`, checks its GitHub-published
+SHA-256 digest, installs the app in `~/Applications/Champagne Launchers/WarZag`,
+and opens it from the Warframe card. Champagne can also list a WarZag app already
+in `/Applications` or `~/Applications`. It does not detect whether Warframe has
+been installed inside WarZag or mirror Warframe's installed/update status. The
+game's sign-in, EULA, download, and updates still happen in WarZag's own window;
+Champagne currently installs the launcher in one click, not Warframe's game data.
 
-1. In Champagne Discover, choose **Get WarZag** on the Warframe card. Download
-   the DMG from the official release page, drag WarZag to Applications, and
-   open it. Its current README lists Apple silicon, macOS 15 or later, and
-   80 GB free disk space as requirements.
-2. Because WarZag is not notarized, macOS requires a one-time first-launch
-   approval in **System Settings → Privacy & Security**. Do not bypass this
-   prompt with terminal commands.
-3. Return to Champagne or relaunch it. Confirm the WarZag launcher appears in
-   the library, then use **Open WarZag** on the Warframe card.
-4. Install and update Warframe through WarZag's Digital Extremes flow. Sign in
-   with its supported Steam or Warframe account route.
-5. Record whether WarZag completes setup, signs in, launches the game, and
+WarZag requires Apple silicon, macOS 15 or later, and 80 GB free disk space.
+Its project says the app is not notarized, so macOS may require a one-time
+first-launch approval in **System Settings → Privacy & Security**. Champagne
+does not bypass that OS gate.
+
+1. In Champagne Discover, choose **Install WarZag** on the Warframe card.
+   Confirm Champagne fetches the official DMG and opens the installed app.
+2. If macOS blocks its first launch, follow the system approval prompt, then
+   return to Champagne and choose **Open WarZag**.
+3. In WarZag, accept Digital Extremes' EULA and install Warframe with its
+   supported Steam or Warframe account route.
+4. Record whether WarZag completes setup, signs in, launches the game, and
    updates it. Keep those results separate from Champagne compatibility notes.
 
 ## Optional later test: Warframe through Champagne

@@ -444,10 +444,11 @@ struct GameDiscoverView: View {
             Button {
                 if let appURL = WarZagIntegration.installedAppURL {
                     if !NSWorkspace.shared.open(appURL) {
-                        openURL(WarZagIntegration.releasePageURL)
+                        publisherInstallFailed = true
+                        publisherInstallStatus = "WarZag is installed, but macOS didn’t open it. Check System Settings → Privacy & Security for its first-launch approval."
                     }
                 } else {
-                    openURL(WarZagIntegration.releasePageURL)
+                    startWarZagInstallation()
                 }
             } label: {
                 Label(
@@ -456,7 +457,8 @@ struct GameDiscoverView: View {
                     systemImage: WarZagIntegration.installedAppURL == nil ? "arrow.down.app" : "play.fill"
                 )
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderedProminent)
+            .disabled(installing || bottleVM.steamSetupToken != nil)
         }
     }
 
@@ -658,6 +660,30 @@ struct GameDiscoverView: View {
             } catch {
                 publisherInstallFailed = true
                 publisherInstallStatus = "Couldn’t install YAAGL for \(game.title): \(error.localizedDescription)"
+            }
+        }
+    }
+
+    @MainActor
+    private func startWarZagInstallation() {
+        guard !installing, bottleVM.steamSetupToken == nil else { return }
+        installing = true
+        publisherInstallFailed = false
+        publisherInstallStatus = "Downloading WarZag’s verified official app…"
+
+        Task {
+            defer { installing = false }
+            do {
+                let appURL = try await WarZagIntegration.install()
+                publisherInstallStatus = "WarZag is installed. Opening it; macOS may require a one-time approval in System Settings → Privacy & Security."
+                guard NSWorkspace.shared.open(appURL) else {
+                    publisherInstallFailed = true
+                    publisherInstallStatus = "WarZag is installed, but macOS couldn’t open it. Check System Settings → Privacy & Security for its first-launch approval."
+                    return
+                }
+            } catch {
+                publisherInstallFailed = true
+                publisherInstallStatus = "Couldn’t install WarZag: \(error.localizedDescription)"
             }
         }
     }

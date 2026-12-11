@@ -81,7 +81,7 @@ public enum GameInstallSource: Hashable, Sendable, Codable {
     /// Open the matching macOS app from YAAGL, which supplies its own Wine and
     /// graphics components for these titles.
     case yaagl(YaaglGame)
-    /// Use WarZag's independently installed native macOS runtime for Warframe.
+    /// Install and open WarZag's separate native macOS runtime for Warframe.
     case warZag
 }
 

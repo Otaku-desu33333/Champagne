@@ -116581,19 +116581,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get WarZag"
+            "value" : "Install WarZag"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get WarZag"
+            "value" : "Install WarZag"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pobierz WarZag"
+            "value" : "Zainstaluj WarZag"
           }
         }
       }
@@ -116625,19 +116625,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "WarZag runs Warframe in its own app. Champagne’s compatibility label applies only to its separate install route."
+            "value" : "WarZag runs Warframe in its own app and needs Apple silicon, macOS 15 or later, and 80 GB free. macOS may require a one-time first-launch approval."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "WarZag runs Warframe in its own app. Champagne’s compatibility label applies only to its separate install route."
+            "value" : "WarZag runs Warframe in its own app and needs Apple silicon, macOS 15 or later, and 80 GB free. macOS may require a one-time first-launch approval."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "WarZag uruchamia Warframe we własnej aplikacji. Ocena zgodności w Champagne dotyczy tylko osobnej instalacji w Champagne."
+            "value" : "WarZag uruchamia Warframe we własnej aplikacji i wymaga komputera Apple silicon, macOS 15 lub nowszego oraz 80 GB wolnego miejsca. macOS może wymagać jednorazowego zatwierdzenia przy pierwszym uruchomieniu."
           }
         }
       }
