@@ -406,6 +406,14 @@ struct GameDiscoverView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(installing || bottleVM.steamSetupToken != nil)
+        case let .publisherDirectInstaller(url):
+            Button {
+                startDirectPublisherInstallerDownload(url, title: title)
+            } label: {
+                Label("discover.installFromPublisher", systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(installing || bottleVM.steamSetupToken != nil)
         case let .publisherPage(url):
             Button {
                 openURL(url)
@@ -596,6 +604,81 @@ struct GameDiscoverView: View {
             }
             try? FileManager.default.removeItem(at: installerURL)
         }
+    }
+
+    @MainActor
+    private func startDirectPublisherInstallerDownload(_ downloadURL: URL, title: String) {
+        guard !installing, bottleVM.steamSetupToken == nil else {
+            publisherInstallFailed = true
+            publisherInstallStatus = "Another game installation is already in progress. "
+                + "Wait for it to finish, then try again."
+            return
+        }
+        installing = true
+        publisherInstallFailed = false
+        publisherInstallStatus = "Downloading the official \(title) launcher…"
+
+        Task {
+            defer { installing = false }
+            var installerURL: URL?
+            do {
+                let downloadedInstaller = try await downloadDirectPublisherInstaller(downloadURL, title: title)
+                installerURL = downloadedInstaller
+                publisherInstallStatus = "Preparing \(title)… Follow the installer window to finish."
+                publisherInstallStatus = try await installPublisherInstaller(downloadedInstaller, title: title)
+            } catch {
+                publisherInstallFailed = true
+                publisherInstallStatus = "Couldn’t install \(title): \(error.localizedDescription)"
+            }
+            if let installerURL {
+                try? FileManager.default.removeItem(at: installerURL.deletingLastPathComponent())
+            }
+        }
+    }
+
+    private func downloadDirectPublisherInstaller(_ url: URL, title: String) async throws -> URL {
+        guard url.scheme?.lowercased() == "https",
+              url.host?.lowercased() == "hestore.elementagames.com",
+              url.path == "/api/he/download" else {
+            throw NSError(domain: "ChampagnePublisherDownload", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Champagne rejected an unexpected publisher download address."
+            ])
+        }
+
+        let (temporaryURL, response) = try await URLSession.shared.download(from: url)
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 200,
+              let finalURL = http.url,
+              finalURL.scheme?.lowercased() == "https",
+              let host = finalURL.host?.lowercased(),
+              host == "elementagames.com" || host.hasSuffix(".elementagames.com") else {
+            throw NSError(domain: "ChampagnePublisherDownload", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "The publisher download did not finish on an official HTTPS address."
+            ])
+        }
+
+        let suggestedName = response.suggestedFilename.flatMap { $0.isEmpty ? nil : $0 }
+            ?? finalURL.lastPathComponent
+        let fileName = URL(fileURLWithPath: suggestedName).lastPathComponent
+        let fileSize = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)[.size] as? NSNumber
+        guard fileName.lowercased().hasSuffix(".exe"),
+              fileName.localizedCaseInsensitiveContains(title.replacingOccurrences(of: " ", with: "")),
+              let fileSize,
+              fileSize.int64Value >= 1_000_000,
+              fileSize.int64Value <= 1_073_741_824 else {
+            throw NSError(domain: "ChampagnePublisherDownload", code: 3, userInfo: [
+                NSLocalizedDescriptionKey: "The official publisher response was not the expected \(title) installer."
+            ])
+        }
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ChampagnePublisherInstallers", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let installerURL = directory.appendingPathComponent(fileName)
+        try FileManager.default.moveItem(at: temporaryURL, to: installerURL)
+        return installerURL
     }
 
     @MainActor

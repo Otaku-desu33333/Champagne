@@ -2,10 +2,11 @@
 
 ## Development order
 
-1. Special launcher titles first: YAAGL games, Silver Palace, then ANANTA's
-   standalone PC client when it is available.
-2. Steam acquisition and Steam-based titles after those launcher paths.
-3. Remaining game-specific exceptions after the Steam phase.
+1. Silver Palace's standalone launcher.
+2. YAAGL titles.
+3. Warframe through WarZag.
+4. Audit remaining catalog entries for other launcher exceptions.
+5. Steam acquisition and Steam-based titles.
 
 Installing a launcher is not evidence that its games work. Keep each game's
 download, update, sign-in, first launch, and stable play session as separate
@@ -18,13 +19,16 @@ These are the active Champagne game targets. Both Discover cards are marked
 
 ### Silver Palace — pre-download 11 December, global release 14 December 2026
 
-The PC pre-download is available from Elementa's official page. Champagne's
-publisher flow can download a publisher-linked Windows `.exe` or `.msi` and run
-it in the managed game environment. Champagne has handed off the pre-download
-installer; installing it, downloading game data, signing in, updating, and
-reaching a game session still need separate checks. The servers do not open
-until the global release. Epic is a separate acquisition route outside this
-flow. Do not use mirrors or unrelated launchers.
+The PC pre-download is available from Elementa. Champagne now requests the
+launcher installer from the official Elementa download endpoint, checks that
+the HTTPS redirect remains on an Elementa domain and that the response is a
+Silver Palace Windows executable, then runs it in Champagne's managed game
+environment. This removes the publisher-page and manual-download steps.
+
+This installs the publisher launcher. Account sign-in and pressing its
+pre-download control remain interactive launcher steps; installing the
+launcher is not evidence that game files have downloaded or that the game
+runs. Track those stages separately. Do not use mirrors or unrelated launchers.
 
 Before signing into the game, review the current public-build rules. Elementa's
 published fair-game statement is written for a test and prohibits software
@@ -34,12 +38,12 @@ Wine is allowed; check the live terms and launch guidance before playing.
 
 If the current rules allow the attempt:
 
-1. Open **Install from publisher** on Silver Palace's Discover card and confirm
-   the page is the official Elementa Games site.
-2. Download the linked Windows installer in Champagne, then confirm the install
-   prompt runs it in Champagne's managed game environment.
-3. Record whether the publisher launcher opens, downloads game data, updates,
-   signs in, and starts the game. Record those steps separately.
+1. Click **Install from publisher** on Silver Palace's Discover card. Confirm
+   Champagne downloads the official Elementa installer and runs it in the
+   managed game environment.
+2. Sign in to the publisher launcher and start pre-download there.
+3. Record whether the launcher downloads game data, updates, signs in, and
+   starts the game. Record those steps separately.
 4. Keep the compatibility label unrated until the game reaches a stable,
    playable session. Note graphics, input, crashes, and later updates.
 

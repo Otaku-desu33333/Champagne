@@ -74,6 +74,8 @@ public enum GameInstallSource: Hashable, Sendable, Codable {
     /// Use the publisher's official page to download its installer directly to
     /// the Mac, then run it in Champagne's managed game environment.
     case publisherDownloadPage(URL)
+    /// Download an official publisher installer from a direct HTTPS endpoint.
+    case publisherDirectInstaller(URL)
     /// Visit the publisher's official page when its PC installer is not public.
     case publisherPage(URL)
     /// Open the matching macOS app from YAAGL, which supplies its own Wine and
@@ -242,7 +244,7 @@ public enum GameCatalogSeed {
             compatibilityIssue: "Silver Palace's test rules prohibit software that modifies the operating environment. "
                 + "Confirm the current public-build rules before running it through Wine.",
             installSources: [
-                .publisherDownloadPage(URL(string: "https://silverpalace.elementagames.com/en-us/")!)
+                .publisherDirectInstaller(URL(string: "https://hestore.elementagames.com/api/he/download?appId=sdk_launchen_prod&source=KHNpZ21vYnx8KQ&platform=global_prod")!)
             ]
         )
     ]
