@@ -149,7 +149,8 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
     public var compatibilityIssue: String {
         switch self {
         case .petitPlanet:
-            "YAAGL support is pre-release 0.4.1-alpha2. Upstream warns that rendering may be incomplete; its release notes recommend ARM Wine 11.22 with the Steam patch."
+            "YAAGL support is pre-release 0.4.1-alpha2. Upstream warns that rendering may be incomplete. "
+                + "Its release notes recommend ARM Wine 11.22 with the Steam patch."
         case .genshinImpact, .honkaiStarRail, .zenlessZoneZero:
             "Uses YAAGL's separate runtime. Champagne has not tested the game; YAAGL says to use it at your own risk."
         }
