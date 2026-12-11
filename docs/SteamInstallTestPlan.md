@@ -2,7 +2,7 @@
 
 ## Development order
 
-1. Special launcher titles first: HoYoverse games, Silver Palace, then ANANTA's
+1. Special launcher titles first: YAAGL games, Silver Palace, then ANANTA's
    standalone PC client when it is available.
 2. Steam acquisition and Steam-based titles after those launcher paths.
 3. Remaining game-specific exceptions after the Steam phase.
@@ -16,20 +16,21 @@ checks; leave compatibility unrated until a real session succeeds.
 These are the active Champagne game targets. Both Discover cards are marked
 **Not tested in Champagne** until a real install and launch have been checked.
 
-### Silver Palace — global release 14 December 2026
+### Silver Palace — pre-download 11 December, global release 14 December 2026
 
 The PC pre-download is available from Elementa's official page. Champagne's
 publisher flow can download a publisher-linked Windows `.exe` or `.msi` and run
-it in the managed game environment. The installer has been identified, but the
-launcher, game-data download, sign-in, update, and game session still need
-separate checks. Epic is a separate acquisition route outside this flow. Do not
-use mirrors or unrelated launchers.
+it in the managed game environment. Champagne has handed off the pre-download
+installer; installing it, downloading game data, signing in, updating, and
+reaching a game session still need separate checks. The servers do not open
+until the global release. Epic is a separate acquisition route outside this
+flow. Do not use mirrors or unrelated launchers.
 
-Before signing into the game, review the current global-launch rules. The
-publisher's published test rules prohibit simulator software and tools that
-modify the operating environment during that test; it is not yet clear whether
-that wording applies to the public launch. Do not treat a Champagne/Wine run as
-approved until the current rules answer that question.
+Before signing into the game, review the current public-build rules. Elementa's
+published fair-game statement is written for a test and prohibits software
+that can simulate or modify the operating environment during that test. That
+statement alone does not establish the rules for the public client or prove
+Wine is allowed; check the live terms and launch guidance before playing.
 
 If the current rules allow the attempt:
 
@@ -81,30 +82,26 @@ installer and validate that route before adding ANANTA's Steam route.
 Do not apply a compatibility rating until ANANTA completes a real play session.
 The official site has not published the Windows system requirements yet.
 
-## Phase 2 — Gate 1: Direct Steam install in Champagne
+## Phase 2 — Gate 1: Install a Steam game through Steam in Champagne
 
-This is the first account-level test of Champagne's direct Steam download path.
-Use a small Windows game already owned by the test account. Do not buy anything
-for the test. Steam passwords and Guard codes must only be entered in
-Champagne's secure prompts, never in diagnostics or screenshots.
+This checks Champagne's Windows Steam client flow. Use a small Windows game
+already owned by the test account. Do not buy anything for the test. Steam
+sign-in and Guard codes belong in Steam's own window, never in Champagne or
+diagnostics.
 
 1. Select the `ChampagneAppOnly` Xcode scheme and run Champagne.
 2. In Discover, choose a small Windows game already owned by the test account
    and select **Install via Steam**.
-3. Enter the Steam account name in Champagne. Enter the password or
-   authenticator code only in Champagne's secure prompt.
-4. Confirm Champagne creates the managed game environment and Steam client
-   without opening a setup wizard. Apple silicon also needs Rosetta 2 installed
-   for Valve's macOS SteamCMD download service.
-5. Confirm Champagne shows direct download progress while Steam's Windows
-   client download UI stays closed. Stop if the account cannot install the game;
-   do not approve a purchase.
-6. Quit and reopen Champagne during a download. Select the same game again and
-   check that SteamCMD resumes the partial files rather than starting over.
-7. After download completion, confirm the game appears in Champagne's library.
-   Launch it and check whether the managed Steam client asks for sign-in or
-   downloads the game data again.
-8. Restart Champagne and confirm the installed game remains in the library.
+3. Let Champagne prepare the managed game environment and open its Windows
+   Steam client. Sign in in that Steam window and follow Steam's install flow.
+4. Stop if Steam says the account does not own the game; do not approve a
+   purchase. Confirm Champagne's status follows Steam's app manifest while the
+   Steam client handles the download.
+5. Quit and reopen Champagne during a download. Record whether the Steam client
+   continues or resumes its download, and whether Champagne's status catches up.
+6. After download completion, confirm the game appears in Champagne's library.
+   Launch it and record whether Steam updates or verifies any files first.
+7. Restart Champagne and confirm the installed game remains in the library.
 
 Record the failed step and the visible message. Redact account names and any
 codes from screenshots before sharing them.
@@ -114,7 +111,7 @@ codes from screenshots before sharing them.
 Warframe testing is on the back burner until the Silver Palace and ANANTA
 launch attempts are complete. WarZag remains a separate macOS app with its own
 game runtime and Digital Extremes installer. A successful WarZag run does
-**not** test Champagne's Wine runtime or its direct Steam installer.
+**not** test Champagne's Wine runtime or Steam client install flow.
 
 Champagne's Warframe card links to WarZag's official releases and opens WarZag
 when it is installed. Champagne adds the WarZag app itself to the library when
@@ -140,7 +137,7 @@ Warframe's installed/update status.
 
 Champagne also offers Warframe's Steam source. This remains deferred until the
 priority release targets have been checked. If resumed, record Steam's
-entitlement check, direct download, library registration, first launch,
+entitlement check, Steam download, library registration, first launch,
 sign-in, and a later update as separate observations.
 
 ## Publisher installer flow
