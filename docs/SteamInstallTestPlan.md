@@ -12,6 +12,56 @@ Installing a launcher is not evidence that its games work. Keep each game's
 download, update, sign-in, first launch, and stable play session as separate
 checks; leave compatibility unrated until a real session succeeds.
 
+## What “one place” means for launcher games
+
+Current Champagne buttons acquire and verify the official Silver Palace,
+YAAGL, and WarZag packages. Silver Palace runs its publisher installer in
+Champagne's managed environment. YAAGL and WarZag are installed under
+Champagne's managed Applications folder, then their own app windows handle
+game sign-in, download, and updates. This is managed acquisition, not yet a
+single in-app game installer.
+
+The target is a Champagne-owned launcher provider for each integration: one
+in-app progress/cancel/status path, game files in Champagne-managed storage,
+and direct launch from Champagne's Library. Keep official sign-in, EULA, and
+macOS security prompts under user control. YAAGL's repository is MIT licensed,
+so its source can be adapted with attribution; it does not publish a separate
+SDK, so this requires extracting or porting its install/runtime behavior rather
+than embedding its app window. WarZag is GPL-3.0 and Champagne is GPL-3.0, so
+its source can be adapted within Champagne while retaining its third-party
+notices and source obligations. Its native runtime and Steam bridge are a
+larger integration than simply adding the Swift files to the target.
+
+## Remaining catalog exceptions (11 December 2026)
+
+The local database has 84 entries. The 14 entries without a usable Steam ID or
+with a non-Steam store label were reviewed. These are triage outcomes, not
+compatibility claims:
+
+- **Use the Steam route in the later Steam phase:** Diablo IV (2344520; still
+  requires a Battle.net account), Trackmania (2020) (2225070; requires a
+  Ubisoft account), Trackmania Nations Forever (11020), and Zuma Deluxe (3330).
+  Zuma's old Mac version is limited to OS X 10.3.9–10.6 and is not compatible
+  with 10.7 or later, so the Windows build is the relevant current route.
+- **Keep out of the Windows/Wine catalog because a native Mac build exists:**
+  CONTROL Ultimate Edition (870780), Divinity: Original Sin 2 (435150), and
+  HITMAN World of Assassination (1659040). This follows the existing Cyberpunk
+  exclusion. HITMAN and CONTROL list Apple-processor macOS requirements.
+- **Check before choosing a route:** The Witcher 2 (20920) lists an Apple
+  silicon macOS build but only macOS 11–13; confirm current-OS viability before
+  keeping its GOG/Wine entry. Futureport 82 has a mismatch: the database labels
+  it Steam but has no app ID, while the official release repository now has a
+  Mac launcher. Verify a Steam listing and the official Mac package before
+  changing its source.
+- **Not a normal game install:** PlayStation Plus PC App is a streaming client;
+  Thunderstore Mod Manager is a utility. Keep these out of the game catalog.
+- **Do not offer a Wine install:** Fortnite's Easy Anti-Cheat and VALORANT's
+  Vanguard are already marked unsupported. Turtle WoW is a community/private
+  server without a publisher or Steam route; handle it as a separate exception.
+
+ANANTA's PC client is not public yet. Its card now says **Coming soon** inside
+Champagne instead of sending the user to an external publisher page.
+
 ## Priority release targets
 
 These are the active Champagne game targets. Both Discover cards are marked
@@ -156,9 +206,19 @@ References: [Silver Palace fair-game statement](https://silverpalace.elementagam
 [Silver Palace official site](https://silverpalace.elementagames.com/en-us/),
 [YAAGL README](https://github.com/yaagl/yet-another-anime-game-launcher),
 [YAAGL releases](https://github.com/yaagl/yet-another-anime-game-launcher/releases/latest),
+[YAAGL license](https://github.com/yaagl/yet-another-anime-game-launcher/blob/main/LICENSE),
 [ANANTA official site](https://www.anantagame.com/),
 [ANANTA PC-client announcement](https://www.gamespress.com/ANANTA-the-Highly-Anticipated-Urban-Open-World-RPG-Announces-January-1),
 [WarZag README](https://github.com/MAlMazrou/warzag#readme),
 [WarZag official releases](https://github.com/MAlMazrou/warzag/releases/latest),
+[Futureport 82 official releases](https://github.com/futureport82/Releases/releases),
+[Diablo IV on Steam](https://store.steampowered.com/app/2344520/Diablo_IV/),
+[Trackmania on Steam](https://store.steampowered.com/app/2225070/Trackmania/),
+[Trackmania Nations Forever on Steam](https://store.steampowered.com/app/11020/TrackMania_Nations_Forever/),
+[Zuma Deluxe on Steam](https://store.steampowered.com/app/3330/Zuma_Deluxe/),
+[CONTROL Ultimate Edition on Steam](https://store.steampowered.com/app/870780/CONTROL_Ultimate_Edition/),
+[Divinity: Original Sin 2 on Steam](https://store.steampowered.com/app/435150/Divinity_Original_Sin_2_Definitive_Edition/),
+[HITMAN World of Assassination on Steam](https://store.steampowered.com/app/1659040/HITMAN_World_of_Assassination/),
+[The Witcher 2 on Steam](https://store.steampowered.com/app/20920/),
 [SuperTux downloads](https://www.supertux.org/download),
 [SuperTux on Steam](https://store.steampowered.com/app/1572920/SuperTux/).

@@ -116448,18 +116448,18 @@
         }
       }
     },
-    "discover.publisherPage" : {
+    "discover.comingSoon" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit publisher"
+            "value" : "Coming soon"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit publisher"
+            "value" : "Coming soon"
           }
         }
       }

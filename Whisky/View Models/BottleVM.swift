@@ -78,6 +78,24 @@ private let bottleVMLogger = Logger(
     category: "BottleVM"
 )
 
+struct GameInstallActivity: Equatable {
+    enum Phase: Equatable {
+        case downloading
+        case preparing
+        case installing
+        case waitingForSteam
+        case complete
+        case failed
+    }
+
+    let id: UUID
+    let title: String
+    let message: String
+    let phase: Phase
+    let progress: Double?
+    let steamAppID: Int?
+}
+
 @MainActor
 final class BottleVM: ObservableObject {
     static let shared = BottleVM()
@@ -90,6 +108,7 @@ final class BottleVM: ObservableObject {
     var latestSteamRequest: UUID?
     @Published var steamSetupStatus: String?
     @Published var steamSetupError: String?
+    @Published var gameInstallActivity: GameInstallActivity?
     @Published var managedSteamBottleURL: URL? = UserDefaults.standard.url(forKey: "champagne.managedSteamBottle")
 
     func rememberManagedSteamBottle(_ url: URL) {

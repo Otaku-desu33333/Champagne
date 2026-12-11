@@ -47,7 +47,7 @@ struct LibraryCatalogueTests {
 
         #expect(targets.map(\.id) == ["ananta", "silver-palace"])
         let ananta = try #require(targets.first { $0.id == "ananta" })
-        #expect(ananta.installSources == [.publisherPage(URL(string: "https://www.anantagame.com/")!)])
+        #expect(ananta.installSources == [.comingSoon])
         #expect(ananta.compatibilityRating == nil)
         #expect(ananta.compatibilityProfileID == nil)
         let encodedAnanta = try JSONEncoder().encode(ananta)

@@ -41,6 +41,8 @@ struct LibraryView: View {
 
     @StateObject private var model = LibraryModel()
     @State private var search: String = ""
+    @AppStorage("champagne.pendingSteamAppIDs") private var pendingSteamAppIDsText = ""
+    @AppStorage("champagne.pendingSteamAppID") private var legacyPendingSteamAppID = 0
 
     private var bottles: [Bottle] { bottleVM.bottles.filter(\.isAvailable) }
 
@@ -62,11 +64,16 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        Group {
-            if model.rows.isEmpty {
-                emptyState
-            } else {
-                grid
+        VStack(spacing: 0) {
+            if let activity = bottleVM.gameInstallActivity {
+                installActivityCard(activity)
+            }
+            Group {
+                if model.rows.isEmpty {
+                    emptyState
+                } else {
+                    grid
+                }
             }
         }
         .navigationTitle("library.title")
@@ -82,6 +89,9 @@ struct LibraryView: View {
                     break
                 }
             }
+        }
+        .task(id: bottleVM.gameInstallActivity?.id) {
+            await watchSteamInstallation()
         }
         .onChange(of: sort, initial: true) {
             let effectiveSort = WhiskyApp.usesAppOnlyExperience && sort == .bottle ? .recent : sort
@@ -141,6 +151,144 @@ struct LibraryView: View {
                 }
             }
             .padding(18)
+        }
+    }
+
+    private func installActivityCard(_ activity: GameInstallActivity) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: installActivitySymbol(for: activity.phase))
+                    .font(.title3)
+                    .foregroundStyle(installActivityColor(for: activity.phase))
+                    .frame(width: 24)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(activity.title)
+                        .font(.headline)
+                    Text(activity.message)
+                        .font(.subheadline)
+                        .foregroundStyle(activity.phase == .failed ? .red : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+
+                if activity.phase == .failed {
+                    Button("Dismiss") { bottleVM.gameInstallActivity = nil }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("Dismiss installation status")
+                }
+            }
+
+            if activity.phase != .failed {
+                if let progress = activity.progress {
+                    ProgressView(value: progress)
+                        .progressViewStyle(.linear)
+                    Text("\(Int(progress * 100))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    ProgressView()
+                        .progressViewStyle(.linear)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ChampagneTheme.cardSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(ChampagneTheme.separator, lineWidth: 1)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func installActivitySymbol(for phase: GameInstallActivity.Phase) -> String {
+        switch phase {
+        case .complete: "checkmark.circle.fill"
+        case .failed: "exclamationmark.triangle.fill"
+        case .downloading, .preparing, .installing, .waitingForSteam: "arrow.down.circle.fill"
+        }
+    }
+
+    private func installActivityColor(for phase: GameInstallActivity.Phase) -> Color {
+        switch phase {
+        case .complete: .green
+        case .failed: .red
+        case .downloading, .preparing, .installing, .waitingForSteam: ChampagneTheme.accent
+        }
+    }
+
+    @MainActor
+    private func watchSteamInstallation() async {
+        guard let activity = bottleVM.gameInstallActivity, let appID = activity.steamAppID else { return }
+
+        while !Task.isCancelled {
+            guard let currentActivity = bottleVM.gameInstallActivity,
+                  currentActivity.id == activity.id else { return }
+            guard currentActivity.phase == .waitingForSteam || currentActivity.phase == .downloading else {
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                continue
+            }
+
+            if let bottleURL = bottleVM.managedSteamBottleURL {
+                let progress = await Task.detached(priority: .utility) {
+                    SteamLibrary.installProgress(appID: appID, bottleURL: bottleURL)
+                }.value
+                guard !Task.isCancelled, bottleVM.gameInstallActivity?.id == activity.id else { return }
+
+                if progress?.installed == true {
+                    pendingSteamAppIDsText = SteamInstallRequests.removing(appID, from: pendingSteamAppIDsText)
+                    if legacyPendingSteamAppID == appID { legacyPendingSteamAppID = 0 }
+                    bottleVM.gameInstallActivity = GameInstallActivity(
+                        id: activity.id,
+                        title: activity.title,
+                        message: "Installed \(activity.title).",
+                        phase: .complete,
+                        progress: 1,
+                        steamAppID: appID
+                    )
+                    await model.reload(bottles: bottles)
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    if bottleVM.gameInstallActivity?.id == activity.id {
+                        bottleVM.gameInstallActivity = nil
+                    }
+                    return
+                }
+
+                if let downloaded = progress?.downloadedBytes,
+                   let total = progress?.totalBytes, total > 0 {
+                    let updatedActivity = GameInstallActivity(
+                        id: currentActivity.id,
+                        title: currentActivity.title,
+                        message: "Downloading \(currentActivity.title) in Steam…",
+                        phase: .downloading,
+                        progress: min(1, Double(downloaded) / Double(total)),
+                        steamAppID: appID
+                    )
+                    if bottleVM.gameInstallActivity != updatedActivity {
+                        bottleVM.gameInstallActivity = updatedActivity
+                    }
+                } else if currentActivity.phase != .downloading {
+                    let updatedActivity = GameInstallActivity(
+                        id: currentActivity.id,
+                        title: currentActivity.title,
+                        message: "Steam is open. Sign in and follow its install prompt for \(currentActivity.title).",
+                        phase: .waitingForSteam,
+                        progress: nil,
+                        steamAppID: appID
+                    )
+                    if bottleVM.gameInstallActivity != updatedActivity {
+                        bottleVM.gameInstallActivity = updatedActivity
+                    }
+                }
+            }
+
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
         }
     }
 

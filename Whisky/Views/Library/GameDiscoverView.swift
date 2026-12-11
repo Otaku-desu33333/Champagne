@@ -42,6 +42,11 @@ struct GameDiscoverView: View {
         SteamInstallRequests.decode(pendingIDsText)
     }
 
+    private var hasActiveGameInstall: Bool {
+        guard let phase = bottleVM.gameInstallActivity?.phase else { return false }
+        return phase != .complete && phase != .failed
+    }
+
     private func rememberPending(_ appID: Int) {
         pendingIDsText = SteamInstallRequests.adding(appID, to: pendingIDsText)
     }
@@ -395,7 +400,7 @@ struct GameDiscoverView: View {
                     Label("discover.installViaSteam", systemImage: "arrow.down.circle")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(bottleVM.steamSetupToken != nil)
+                .disabled(bottleVM.steamSetupToken != nil || hasActiveGameInstall)
             }
         case let .publisherDownloadPage(url):
             Button {
@@ -404,7 +409,7 @@ struct GameDiscoverView: View {
                 Label("discover.installFromPublisher", systemImage: "arrow.down.circle")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(installing || bottleVM.steamSetupToken != nil)
+            .disabled(installing || bottleVM.steamSetupToken != nil || hasActiveGameInstall)
         case let .publisherDirectInstaller(url):
             Button {
                 startDirectPublisherInstallerDownload(url, title: title)
@@ -412,14 +417,13 @@ struct GameDiscoverView: View {
                 Label("discover.installFromPublisher", systemImage: "arrow.down.circle")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(installing || bottleVM.steamSetupToken != nil)
-        case let .publisherPage(url):
-            Button {
-                openURL(url)
-            } label: {
-                Label("Visit publisher", systemImage: "arrow.up.right")
+            .disabled(installing || bottleVM.steamSetupToken != nil || hasActiveGameInstall)
+        case .comingSoon:
+            Button {} label: {
+                Label("discover.comingSoon", systemImage: "clock")
             }
             .buttonStyle(.bordered)
+            .disabled(true)
         case let .yaagl(game):
             if let appURL = installedYaaglApps[game] {
                 Button {
@@ -438,7 +442,7 @@ struct GameDiscoverView: View {
                     Label("Install YAAGL", systemImage: "arrow.down.app")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(installing || bottleVM.steamSetupToken != nil)
+                .disabled(installing || bottleVM.steamSetupToken != nil || hasActiveGameInstall)
             }
         case .warZag:
             Button {
@@ -458,17 +462,62 @@ struct GameDiscoverView: View {
                 )
             }
             .buttonStyle(.borderedProminent)
-            .disabled(installing || bottleVM.steamSetupToken != nil)
+            .disabled(installing || bottleVM.steamSetupToken != nil || hasActiveGameInstall)
+        }
+    }
+
+    @MainActor
+    private func updateLibraryInstall(
+        id: UUID,
+        title: String,
+        message: String,
+        phase: GameInstallActivity.Phase,
+        progress: Double? = nil,
+        steamAppID: Int? = nil
+    ) {
+        bottleVM.gameInstallActivity = GameInstallActivity(
+            id: id,
+            title: title,
+            message: message,
+            phase: phase,
+            progress: progress,
+            steamAppID: steamAppID
+        )
+    }
+
+    @MainActor
+    private func completeLibraryInstall(id: UUID, title: String) {
+        updateLibraryInstall(
+            id: id,
+            title: title,
+            message: "Installed \(title).",
+            phase: .complete,
+            progress: 1
+        )
+        Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            if bottleVM.gameInstallActivity?.id == id {
+                bottleVM.gameInstallActivity = nil
+            }
         }
     }
 
     @MainActor
     private func installSteamGame(_ appID: Int, title: String) async {
-        guard !installing, bottleVM.steamSetupToken == nil else { return }
+        guard !installing, bottleVM.steamSetupToken == nil, !hasActiveGameInstall else { return }
         let token = UUID()
+        let activityID = UUID()
         installing = true
         bottleVM.latestSteamRequest = token
         bottleVM.steamSetupToken = token
+        updateLibraryInstall(
+            id: activityID,
+            title: title,
+            message: "Preparing to install \(title)…",
+            phase: .preparing,
+            steamAppID: appID
+        )
+        showLibrary()
         defer {
             if bottleVM.steamSetupToken == token {
                 installing = false
@@ -489,6 +538,13 @@ struct GameDiscoverView: View {
                 // before it finishes, so its presence alone is not completion.
                 setupMarker.begin()
                 bottleVM.steamSetupStatus = "Downloading Steam…"
+                updateLibraryInstall(
+                    id: activityID,
+                    title: title,
+                    message: "Downloading Steam to prepare the game environment…",
+                    phase: .preparing,
+                    steamAppID: appID
+                )
                 let url = URL(string: "https://cdn.fastly.steamstatic.com/client/installer/SteamSetup.exe")!
                 let (download, response) = try await URLSession.shared.download(from: url)
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200,
@@ -512,6 +568,13 @@ struct GameDiscoverView: View {
                 let installer = directory.appendingPathComponent("SteamSetup.exe")
                 try FileManager.default.moveItem(at: download, to: installer)
                 bottleVM.steamSetupStatus = "Setting up Steam…"
+                updateLibraryInstall(
+                    id: activityID,
+                    title: title,
+                    message: "Installing Steam in Champagne’s game environment…",
+                    phase: .installing,
+                    steamAppID: appID
+                )
                 // SteamSetup is an NSIS installer. Its silent switch keeps
                 // environment preparation inside the Install action instead
                 // of opening a separate wizard for the user to complete.
@@ -532,6 +595,13 @@ struct GameDiscoverView: View {
             }
             rememberPending(appID)
             bottleVM.steamSetupStatus = "Opening Steam for \(title)…"
+            updateLibraryInstall(
+                id: activityID,
+                title: title,
+                message: "Opening Steam. Sign in and follow its install prompt for \(title).",
+                phase: .waitingForSteam,
+                steamAppID: appID
+            )
             let steamExe = steamRoot.appending(path: "steam.exe")
             let steamInstallURL = "steam://install/\(appID)"
             _ = try await Wine.runProgram(
@@ -544,6 +614,14 @@ struct GameDiscoverView: View {
             if bottleVM.latestSteamRequest == token {
                 bottleVM.steamSetupStatus = nil
                 bottleVM.steamSetupError = error.localizedDescription
+                pendingIDsText = SteamInstallRequests.removing(appID, from: pendingIDsText)
+                updateLibraryInstall(
+                    id: activityID,
+                    title: title,
+                    message: "Couldn’t start the Steam install: \(error.localizedDescription)",
+                    phase: .failed,
+                    steamAppID: appID
+                )
             }
         }
     }
@@ -586,24 +664,41 @@ struct GameDiscoverView: View {
     @MainActor
     private func startPublisherInstaller(_ installerURL: URL, title: String) {
         publisherPrompt = nil
-        guard !installing, bottleVM.steamSetupToken == nil else {
+        guard !installing, bottleVM.steamSetupToken == nil, !hasActiveGameInstall else {
             publisherInstallFailed = true
             publisherInstallStatus = "Another game installation is already in progress. "
                 + "Wait for it to finish, then try again."
             try? FileManager.default.removeItem(at: installerURL)
             return
         }
+        let activityID = UUID()
         installing = true
         publisherInstallFailed = false
         publisherInstallStatus = "Preparing \(title)… Follow the installer window to finish."
+        updateLibraryInstall(
+            id: activityID,
+            title: title,
+            message: "Preparing Champagne’s game environment…",
+            phase: .preparing
+        )
+        showLibrary()
 
         Task {
             defer { installing = false }
             do {
-                publisherInstallStatus = try await installPublisherInstaller(installerURL, title: title)
+                publisherInstallStatus = try await installPublisherInstaller(
+                    installerURL, title: title, activityID: activityID
+                )
+                completeLibraryInstall(id: activityID, title: title)
             } catch {
                 publisherInstallFailed = true
                 publisherInstallStatus = "Couldn’t install \(title): \(error.localizedDescription)"
+                updateLibraryInstall(
+                    id: activityID,
+                    title: title,
+                    message: publisherInstallStatus ?? "Couldn’t install \(title).",
+                    phase: .failed
+                )
             }
             try? FileManager.default.removeItem(at: installerURL)
         }
@@ -611,27 +706,67 @@ struct GameDiscoverView: View {
 
     @MainActor
     private func startDirectPublisherInstallerDownload(_ downloadURL: URL, title: String) {
-        guard !installing, bottleVM.steamSetupToken == nil else {
+        guard !installing, bottleVM.steamSetupToken == nil, !hasActiveGameInstall else {
             publisherInstallFailed = true
             publisherInstallStatus = "Another game installation is already in progress. "
                 + "Wait for it to finish, then try again."
             return
         }
+        let activityID = UUID()
         installing = true
         publisherInstallFailed = false
         publisherInstallStatus = "Downloading the official \(title) launcher…"
+        updateLibraryInstall(
+            id: activityID,
+            title: title,
+            message: "Downloading the official \(title) installer…",
+            phase: .downloading
+        )
+        showLibrary()
 
         Task {
             defer { installing = false }
             var installerURL: URL?
+            let activityModel = bottleVM
             do {
-                let downloadedInstaller = try await downloadDirectPublisherInstaller(downloadURL, title: title)
+                let downloadedInstaller = try await downloadDirectPublisherInstaller(
+                    downloadURL,
+                    title: title,
+                    progress: { downloaded, total in
+                        guard total > 0 else { return }
+                        let fraction = min(1, Double(downloaded) / Double(total))
+                        Task { @MainActor in
+                            guard activityModel.gameInstallActivity?.id == activityID else { return }
+                            let percent = Int(fraction * 100)
+                            guard activityModel.gameInstallActivity?.progress.map({ Int($0 * 100) }) != percent else {
+                                return
+                            }
+                            activityModel.gameInstallActivity = GameInstallActivity(
+                                id: activityID,
+                                title: title,
+                                message: "Downloading the official \(title) installer…",
+                                phase: .downloading,
+                                progress: fraction,
+                                steamAppID: nil
+                            )
+                        }
+                    }
+                )
                 installerURL = downloadedInstaller
                 publisherInstallStatus = "Preparing \(title)… Follow the installer window to finish."
-                publisherInstallStatus = try await installPublisherInstaller(downloadedInstaller, title: title)
+                publisherInstallStatus = try await installPublisherInstaller(
+                    downloadedInstaller, title: title, activityID: activityID
+                )
+                completeLibraryInstall(id: activityID, title: title)
             } catch {
                 publisherInstallFailed = true
                 publisherInstallStatus = "Couldn’t install \(title): \(error.localizedDescription)"
+                updateLibraryInstall(
+                    id: activityID,
+                    title: title,
+                    message: publisherInstallStatus ?? "Couldn’t install \(title).",
+                    phase: .failed
+                )
             }
             if let installerURL {
                 try? FileManager.default.removeItem(at: installerURL.deletingLastPathComponent())
@@ -641,10 +776,18 @@ struct GameDiscoverView: View {
 
     @MainActor
     private func startYaaglInstallation(_ game: YaaglGame) {
-        guard !installing, bottleVM.steamSetupToken == nil else { return }
+        guard !installing, bottleVM.steamSetupToken == nil, !hasActiveGameInstall else { return }
+        let activityID = UUID()
         installing = true
         publisherInstallFailed = false
         publisherInstallStatus = "Downloading YAAGL for \(game.title)…"
+        updateLibraryInstall(
+            id: activityID,
+            title: game.title,
+            message: "Downloading YAAGL…",
+            phase: .downloading
+        )
+        showLibrary()
 
         Task {
             defer { installing = false }
@@ -655,21 +798,42 @@ struct GameDiscoverView: View {
                 guard NSWorkspace.shared.open(appURL) else {
                     publisherInstallFailed = true
                     publisherInstallStatus = "YAAGL is installed, but macOS couldn’t open it."
+                    updateLibraryInstall(
+                        id: activityID,
+                        title: game.title,
+                        message: publisherInstallStatus ?? "YAAGL is installed, but macOS couldn’t open it.",
+                        phase: .failed
+                    )
                     return
                 }
+                completeLibraryInstall(id: activityID, title: game.title)
             } catch {
                 publisherInstallFailed = true
                 publisherInstallStatus = "Couldn’t install YAAGL for \(game.title): \(error.localizedDescription)"
+                updateLibraryInstall(
+                    id: activityID,
+                    title: game.title,
+                    message: publisherInstallStatus ?? "Couldn’t install YAAGL for \(game.title).",
+                    phase: .failed
+                )
             }
         }
     }
 
     @MainActor
     private func startWarZagInstallation() {
-        guard !installing, bottleVM.steamSetupToken == nil else { return }
+        guard !installing, bottleVM.steamSetupToken == nil, !hasActiveGameInstall else { return }
+        let activityID = UUID()
         installing = true
         publisherInstallFailed = false
         publisherInstallStatus = "Downloading WarZag’s verified official app…"
+        updateLibraryInstall(
+            id: activityID,
+            title: "WarZag",
+            message: "Downloading WarZag’s verified official app…",
+            phase: .downloading
+        )
+        showLibrary()
 
         Task {
             defer { installing = false }
@@ -679,16 +843,33 @@ struct GameDiscoverView: View {
                 guard NSWorkspace.shared.open(appURL) else {
                     publisherInstallFailed = true
                     publisherInstallStatus = "WarZag is installed, but macOS couldn’t open it. Check System Settings → Privacy & Security for its first-launch approval."
+                    updateLibraryInstall(
+                        id: activityID,
+                        title: "WarZag",
+                        message: publisherInstallStatus ?? "WarZag is installed, but macOS couldn’t open it.",
+                        phase: .failed
+                    )
                     return
                 }
+                completeLibraryInstall(id: activityID, title: "WarZag")
             } catch {
                 publisherInstallFailed = true
                 publisherInstallStatus = "Couldn’t install WarZag: \(error.localizedDescription)"
+                updateLibraryInstall(
+                    id: activityID,
+                    title: "WarZag",
+                    message: publisherInstallStatus ?? "Couldn’t install WarZag.",
+                    phase: .failed
+                )
             }
         }
     }
 
-    private func downloadDirectPublisherInstaller(_ url: URL, title: String) async throws -> URL {
+    private func downloadDirectPublisherInstaller(
+        _ url: URL,
+        title: String,
+        progress: @escaping @MainActor @Sendable (Int64, Int64) -> Void
+    ) async throws -> URL {
         guard url.scheme?.lowercased() == "https",
               url.host?.lowercased() == "hestore.elementagames.com",
               url.path == "/api/he/download" else {
@@ -697,7 +878,10 @@ struct GameDiscoverView: View {
             ])
         }
 
-        let (temporaryURL, response) = try await URLSession.shared.download(from: url)
+        let delegate = PublisherInstallerDownloadDelegate(progress: progress)
+        let (temporaryURL, response) = try await URLSession.shared.download(
+            for: URLRequest(url: url), delegate: delegate
+        )
         defer { try? FileManager.default.removeItem(at: temporaryURL) }
         guard let http = response as? HTTPURLResponse,
               http.statusCode == 200,
@@ -734,7 +918,9 @@ struct GameDiscoverView: View {
     }
 
     @MainActor
-    private func installPublisherInstaller(_ installerURL: URL, title: String) async throws -> String {
+    private func installPublisherInstaller(
+        _ installerURL: URL, title: String, activityID: UUID
+    ) async throws -> String {
         let fileExtension = installerURL.pathExtension.lowercased()
         let handle = try FileHandle(forReadingFrom: installerURL)
         let signature = try handle.read(upToCount: 8) ?? Data()
@@ -754,10 +940,22 @@ struct GameDiscoverView: View {
             ])
         }
 
+        updateLibraryInstall(
+            id: activityID,
+            title: title,
+            message: "Preparing Champagne’s game environment…",
+            phase: .preparing
+        )
         let bottle = try await managedGameBottle(preparingStatus: nil)
         await bottle.updateInstalledPrograms()
         let existingProgramURLs = Set(bottle.programs.map(\.url))
         let result: Wine.ProgramRunResult
+        updateLibraryInstall(
+            id: activityID,
+            title: title,
+            message: "Running the \(title) installer…",
+            phase: .installing
+        )
         if fileExtension == "msi" {
             let windowsInstallerPath = "Z:" + installerURL.standardizedFileURL.path(percentEncoded: false)
                 .replacingOccurrences(of: "/", with: "\\")
@@ -781,16 +979,45 @@ struct GameDiscoverView: View {
             $0.url.deletingPathExtension().lastPathComponent.localizedCaseInsensitiveContains(title)
         }
         let programsToPin = newStartMenuPrograms.isEmpty ? titleMatches : newStartMenuPrograms
+        guard !programsToPin.isEmpty else {
+            throw NSError(domain: "ChampagnePublisherInstall", code: 4, userInfo: [
+                NSLocalizedDescriptionKey: "The installer finished, but Champagne couldn’t find a game shortcut or executable to add to your library."
+            ])
+        }
         for program in programsToPin where !program.pinned {
             program.pinned = true
         }
         bottleVM.loadBottles()
 
-        if programsToPin.isEmpty {
-            return "The installer finished, but it did not create a new Start Menu shortcut or an obvious game executable. Champagne could not add \(title) to your library automatically."
-        }
         let names = programsToPin.map { $0.name.replacingOccurrences(of: ".exe", with: "") }
         return "Installed \(title) and added \(names.joined(separator: ", ")) to your library."
+    }
+}
+
+private final class PublisherInstallerDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let progress: @MainActor @Sendable (Int64, Int64) -> Void
+
+    init(progress: @escaping @MainActor @Sendable (Int64, Int64) -> Void) {
+        self.progress = progress
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {}
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        let progress = self.progress
+        let downloaded = totalBytesWritten
+        let total = totalBytesExpectedToWrite
+        Task { @MainActor in progress(downloaded, total) }
     }
 }
 

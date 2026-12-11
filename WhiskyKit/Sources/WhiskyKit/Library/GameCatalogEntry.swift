@@ -76,8 +76,8 @@ public enum GameInstallSource: Hashable, Sendable, Codable {
     case publisherDownloadPage(URL)
     /// Download an official publisher installer from a direct HTTPS endpoint.
     case publisherDirectInstaller(URL)
-    /// Visit the publisher's official page when its PC installer is not public.
-    case publisherPage(URL)
+    /// Keep the game in Discover until its official PC installer is public.
+    case comingSoon
     /// Open the matching macOS app from YAAGL, which supplies its own Wine and
     /// graphics components for these titles.
     case yaagl(YaaglGame)
@@ -249,8 +249,8 @@ public enum GameCatalogSeed {
             title: "ANANTA",
             aliases: ["Ananta"],
             compatibilityIssue: "The official PC client is announced but not available yet. "
-                + "This opens ANANTA's publisher page until its installer is released.",
-            installSources: [.publisherPage(URL(string: "https://www.anantagame.com/")!)]
+                + "Champagne will add the install route when the client is released.",
+            installSources: [.comingSoon]
         ),
         GameCatalogEntry(
             id: "silver-palace",
