@@ -372,14 +372,10 @@ enum WarZagIntegration {
     }
 }
 
-/// YAAGL publishes one macOS app wrapper per supported HoYoverse game. It
+/// YAAGL publishes one macOS app wrapper per supported game. It
 /// keeps its own Wine/runtime data, so Champagne only discovers and opens the
 /// app; it does not modify YAAGL's prefix or game files.
 enum YaaglIntegration {
-    static let releasePageURL = URL(
-        string: "https://github.com/yaagl/yet-another-anime-game-launcher/releases/latest"
-    )!
-
     static func installedAppURL(for game: YaaglGame) -> URL? {
         let applicationDirectories = FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
             + FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask)
@@ -387,7 +383,8 @@ enum YaaglIntegration {
             game.appBundleNames.map { directory.appending(path: $0, directoryHint: .isDirectory) }
         }
         return candidates.first { url in
-            FileManager.default.fileExists(atPath: url.path()) && Bundle(url: url)?.bundleIdentifier != nil
+            FileManager.default.fileExists(atPath: url.path())
+                && Bundle(url: url)?.bundleIdentifier == game.appBundleIdentifier
         }
     }
 

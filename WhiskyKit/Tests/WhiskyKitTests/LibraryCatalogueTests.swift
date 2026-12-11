@@ -65,14 +65,25 @@ struct LibraryCatalogueTests {
     func yaaglTargetsUseSupportedWrappers() throws {
         let targets = GameCatalogSeed.specialLauncherTargets
 
-        #expect(targets.map(\.id) == ["genshin-impact", "honkai-star-rail", "zenless-zone-zero"])
+        #expect(targets.map(\.id) == [
+            "genshin-impact", "honkai-star-rail", "zenless-zone-zero", "petit-planet"
+        ])
         #expect(targets.map(\.installSources) == YaaglGame.allCases.map { [.yaagl($0)] })
         #expect(YaaglGame.allCases.map(\.appBundleNames) == [
-            ["Yaagl.OS.app"],
-            ["Yaagl.HSR.OS.app"],
-            ["Yaagl.ZZZ.OS.app"]
+            ["Yaagl OS.app"],
+            ["Yaagl HSR OS.app"],
+            ["Yaagl ZZZ OS.app"],
+            ["Yaagl PP OS.app"]
+        ])
+        #expect(YaaglGame.allCases.map(\.appBundleIdentifier) == [
+            "com.3shain.yaagl.os",
+            "com.3shain.yaagl.hkrpg.os",
+            "com.3shain.yaagl.nap.os",
+            "com.3shain.yaagl.hyg.os"
         ])
         #expect(targets.allSatisfy { $0.compatibilityRating == nil })
+        #expect(YaaglGame.petitPlanet.releasePageURL.absoluteString.contains("0.4.1-alpha2"))
+        #expect(targets.last?.compatibilityIssue?.contains("pre-release") == true)
 
         let encoded = try JSONEncoder().encode(targets)
         let decoded = try JSONDecoder().decode([GameCatalogEntry].self, from: encoded)

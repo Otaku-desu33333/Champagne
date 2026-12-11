@@ -44,12 +44,19 @@ If the current rules allow the attempt:
 
 ### HoYoverse games — YAAGL route
 
-Champagne now lists Genshin Impact, Honkai: Star Rail, and Zenless Zone Zero in
-Discover. **Get YAAGL** opens its upstream release page; **Open in YAAGL** opens
-the matching macOS app when installed. Champagne also adds detected YAAGL apps
-to the library. YAAGL has its own Wine and graphics components; Champagne does
-not install or manage them. The YAAGL project says to use it at your own risk,
-so do not treat these routes as Champagne compatibility ratings.
+Champagne now lists Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, and
+Petit Planet in Discover. **Get YAAGL** opens the appropriate upstream release;
+**Open in YAAGL** opens the matching macOS app when installed. Champagne also
+adds detected YAAGL apps to the library. Detection uses YAAGL's actual global
+app bundle names and identifiers. YAAGL has its own Wine and graphics
+components; Champagne does not install or manage them. The YAAGL project says
+to use it at your own risk, so do not treat these routes as Champagne
+compatibility ratings.
+
+Petit Planet is listed by YAAGL only in pre-release `0.4.1-alpha2`. YAAGL warns
+that rendering may be incomplete and recommends ARM Wine 11.22 with its Steam
+patch. Keep it unrated until its server is available and a real session has
+been checked.
 
 For each game, confirm its card opens the right YAAGL build, then separately
 record whether that build installs or detects the game, updates it, signs in,

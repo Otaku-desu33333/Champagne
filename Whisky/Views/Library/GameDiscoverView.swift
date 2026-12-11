@@ -361,6 +361,7 @@ struct GameDiscoverView: View {
         case "genshin-impact": "sparkles"
         case "honkai-star-rail": "star.fill"
         case "zenless-zone-zero": "bolt.fill"
+        case "petit-planet": "globe.americas.fill"
         case "supertux": "snowflake"
         default: "gamecontroller.fill"
         }
@@ -414,7 +415,7 @@ struct GameDiscoverView: View {
             if let appURL = installedYaaglApps[game] {
                 Button {
                     if !NSWorkspace.shared.open(appURL) {
-                        openURL(YaaglIntegration.releasePageURL)
+                        openURL(game.releasePageURL)
                     }
                 } label: {
                     Label("Open in YAAGL", systemImage: "play.fill")
@@ -422,7 +423,7 @@ struct GameDiscoverView: View {
                 .buttonStyle(.bordered)
             } else {
                 Button {
-                    openURL(YaaglIntegration.releasePageURL)
+                    openURL(game.releasePageURL)
                 } label: {
                     Label("Get YAAGL", systemImage: "arrow.down.app")
                 }
