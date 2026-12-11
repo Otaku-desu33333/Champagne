@@ -53,8 +53,8 @@ struct PublisherInstallBrowser: View {
 
             Divider()
 
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
+            GeometryReader { geometry in
+                let webViewWidth = min(geometry.size.width, geometry.size.height * 9.0 / 16.0)
                 PublisherWebView(
                     pageURL: pageURL,
                     onDownloadStarted: {
@@ -72,9 +72,8 @@ struct PublisherInstallBrowser: View {
                         errorMessage = message
                     }
                 )
-                .aspectRatio(9.0 / 16.0, contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Spacer(minLength: 0)
+                .frame(width: webViewWidth, height: webViewWidth * 16.0 / 9.0)
+                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
             }
 
             Divider()
