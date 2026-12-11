@@ -36,6 +36,7 @@ struct GameDiscoverView: View {
     @State private var installProgress: [Int: SteamLibrary.InstallProgress] = [:]
     @State private var installedSteamIDs: Set<Int> = []
     @State private var publisherPrompt: PublisherInstallerPrompt?
+    @State private var installedYaaglApps = YaaglIntegration.installedAppURLs
 
     private var pendingAppIDs: [Int] {
         SteamInstallRequests.decode(pendingIDsText)
@@ -46,8 +47,10 @@ struct GameDiscoverView: View {
     }
 
     private static let catalog: [GameCatalogEntry] = {
+        let specialLauncherGames = GameCatalogSeed.specialLauncherTargets
         let priorityGames = GameCatalogSeed.priorityTargets
-        let priorityIDs = Set(priorityGames.map(\.id))
+        let featuredGames = specialLauncherGames + priorityGames
+        let priorityIDs = Set(featuredGames.map(\.id))
         let excludedIDs = priorityIDs.union(["cyberpunk-2077"])
         var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults())
             .filter { !excludedIDs.contains($0.id) }
@@ -68,7 +71,7 @@ struct GameDiscoverView: View {
         let supplementalGames = games.sorted {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
         }
-        return priorityGames + supplementalGames
+        return featuredGames + supplementalGames
     }()
 
     private var visibleGames: [GameCatalogEntry] {
@@ -163,6 +166,10 @@ struct GameDiscoverView: View {
             PublisherInstallBrowser(gameTitle: prompt.title, pageURL: prompt.pageURL) { installerURL in
                 startPublisherInstaller(installerURL, title: prompt.title)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            let installed = YaaglIntegration.installedAppURLs
+            if installedYaaglApps != installed { installedYaaglApps = installed }
         }
     }
 
@@ -351,6 +358,9 @@ struct GameDiscoverView: View {
         switch game.id {
         case "ananta": "building.2.fill"
         case "silver-palace": "sparkles"
+        case "genshin-impact": "sparkles"
+        case "honkai-star-rail": "star.fill"
+        case "zenless-zone-zero": "bolt.fill"
         case "supertux": "snowflake"
         default: "gamecontroller.fill"
         }
@@ -393,6 +403,24 @@ struct GameDiscoverView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(installing || bottleVM.steamSetupToken != nil)
+        case let .yaagl(game):
+            if let appURL = installedYaaglApps[game] {
+                Button {
+                    if !NSWorkspace.shared.open(appURL) {
+                        openURL(YaaglIntegration.releasePageURL)
+                    }
+                } label: {
+                    Label("Open in YAAGL", systemImage: "play.fill")
+                }
+                .buttonStyle(.bordered)
+            } else {
+                Button {
+                    openURL(YaaglIntegration.releasePageURL)
+                } label: {
+                    Label("Get YAAGL", systemImage: "arrow.down.app")
+                }
+                .buttonStyle(.bordered)
+            }
         case .warZag:
             Button {
                 if let appURL = WarZagIntegration.installedAppURL {

@@ -74,8 +74,51 @@ public enum GameInstallSource: Hashable, Sendable, Codable {
     /// Use the publisher's official page to download its installer directly to
     /// the Mac, then run it in Champagne's managed game environment.
     case publisherDownloadPage(URL)
+    /// Open the matching macOS app from YAAGL, which supplies its own Wine and
+    /// graphics components for these titles.
+    case yaagl(YaaglGame)
     /// Use WarZag's independently installed native macOS runtime for Warframe.
     case warZag
+}
+
+/// HoYoverse titles with a current macOS wrapper in YAAGL's global releases.
+public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
+    case genshinImpact
+    case honkaiStarRail
+    case zenlessZoneZero
+
+    public var title: String {
+        switch self {
+        case .genshinImpact: "Genshin Impact"
+        case .honkaiStarRail: "Honkai: Star Rail"
+        case .zenlessZoneZero: "Zenless Zone Zero"
+        }
+    }
+
+    public var catalogID: String {
+        switch self {
+        case .genshinImpact: "genshin-impact"
+        case .honkaiStarRail: "honkai-star-rail"
+        case .zenlessZoneZero: "zenless-zone-zero"
+        }
+    }
+
+    public var aliases: [String] {
+        switch self {
+        case .genshinImpact: ["Genshin", "GI"]
+        case .honkaiStarRail: ["Star Rail", "HSR"]
+        case .zenlessZoneZero: ["ZZZ"]
+        }
+    }
+
+    /// Names of the upstream app bundles for its global (OS) builds.
+    public var appBundleNames: [String] {
+        switch self {
+        case .genshinImpact: ["Yaagl.OS.app"]
+        case .honkaiStarRail: ["Yaagl.HSR.OS.app"]
+        case .zenlessZoneZero: ["Yaagl.ZZZ.OS.app"]
+        }
+    }
 }
 
 /// A game that can appear in discovery independently of whether it is already
@@ -120,6 +163,19 @@ public struct GameCatalogEntry: Identifiable, Hashable, Sendable, Codable {
 /// Curated starter entries for priority targets and known compatibility
 /// profiles. This is intentionally not the whole Steam catalog.
 public enum GameCatalogSeed {
+    /// Games with a dedicated YAAGL macOS build. They are listed first because
+    /// their runtime is separate from Champagne's generic Wine environment.
+    public static let specialLauncherTargets = YaaglGame.allCases.map { game in
+        GameCatalogEntry(
+            id: game.catalogID,
+            title: game.title,
+            aliases: game.aliases,
+            compatibilityIssue: "Uses YAAGL's separate runtime. "
+                + "Champagne has not tested the game; YAAGL says to use it at your own risk.",
+            installSources: [.yaagl(game)]
+        )
+    }
+
     /// Highest-priority upcoming games for the Champagne launch test list.
     /// These stay unrated until they have been exercised in Champagne.
     public static let priorityTargets = [
@@ -132,6 +188,8 @@ public enum GameCatalogSeed {
         GameCatalogEntry(
             id: "silver-palace",
             title: "Silver Palace",
+            compatibilityIssue: "Silver Palace's test rules prohibit software that modifies the operating environment. "
+                + "Confirm the current public-build rules before running it through Wine.",
             installSources: [
                 .publisherDownloadPage(URL(string: "https://silverpalace.elementagames.com/en-us/")!)
             ]

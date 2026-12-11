@@ -159,6 +159,9 @@ final class LibraryModel: ObservableObject {
         if let warZagEntry = WarZagIntegration.libraryEntry {
             built.append(LibraryRow(item: warZagEntry, bottleName: nil, lastPlayed: nil))
         }
+        built.append(contentsOf: YaaglIntegration.libraryEntries.map {
+            LibraryRow(item: $0, bottleName: nil, lastPlayed: nil)
+        })
 
         // A newer reload may have replaced this task while the filesystem scan
         // was running. Don't let an older snapshot overwrite the newer one.
@@ -224,7 +227,8 @@ extension LibraryModel {
     func launch(_ row: LibraryRow, bottles: [Bottle]) {
         if case let .nativeApp(appURL) = row.item.launch {
             if !NSWorkspace.shared.open(appURL) {
-                launchError = "Champagne couldn't open WarZag. Check that it is still installed in Applications."
+                launchError = "Champagne couldn't open \(row.item.name). "
+                    + "Check that it is still installed in Applications."
             }
             return
         }
@@ -365,5 +369,46 @@ enum WarZagIntegration {
             source: .warZag,
             launch: .nativeApp(appURL)
         )
+    }
+}
+
+/// YAAGL publishes one macOS app wrapper per supported HoYoverse game. It
+/// keeps its own Wine/runtime data, so Champagne only discovers and opens the
+/// app; it does not modify YAAGL's prefix or game files.
+enum YaaglIntegration {
+    static let releasePageURL = URL(
+        string: "https://github.com/yaagl/yet-another-anime-game-launcher/releases/latest"
+    )!
+
+    static func installedAppURL(for game: YaaglGame) -> URL? {
+        let applicationDirectories = FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
+            + FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask)
+        let candidates = applicationDirectories.flatMap { directory in
+            game.appBundleNames.map { directory.appending(path: $0, directoryHint: .isDirectory) }
+        }
+        return candidates.first { url in
+            FileManager.default.fileExists(atPath: url.path()) && Bundle(url: url)?.bundleIdentifier != nil
+        }
+    }
+
+    static var installedAppURLs: [YaaglGame: URL] {
+        Dictionary(uniqueKeysWithValues: YaaglGame.allCases.compactMap { game in
+            installedAppURL(for: game).map { (game, $0) }
+        })
+    }
+
+    static var libraryEntries: [LibraryEntry] {
+        let installedApps = installedAppURLs
+        return YaaglGame.allCases.compactMap { game in
+            guard let appURL = installedApps[game] else { return nil }
+            return LibraryEntry(
+                id: "native:yaagl:\(game.rawValue)",
+                name: game.title,
+                iconURL: appURL,
+                bottleURL: nil,
+                source: .yaagl,
+                launch: .nativeApp(appURL)
+            )
+        }
     }
 }

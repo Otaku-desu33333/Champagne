@@ -1,4 +1,15 @@
-# Mac validation plan
+# Launcher support and validation plan
+
+## Development order
+
+1. Special launcher titles first: HoYoverse games, Silver Palace, then ANANTA's
+   standalone PC client when it is available.
+2. Steam acquisition and Steam-based titles after those launcher paths.
+3. Remaining game-specific exceptions after the Steam phase.
+
+Installing a launcher is not evidence that its games work. Keep each game's
+download, update, sign-in, first launch, and stable play session as separate
+checks; leave compatibility unrated until a real session succeeds.
 
 ## Priority release targets
 
@@ -7,13 +18,12 @@ These are the active Champagne game targets. Both Discover cards are marked
 
 ### Silver Palace — global release 14 December 2026
 
-The official Epic listing identifies the PC release as Windows-only and free.
-Champagne routes to Silver Palace's official publisher page to find a direct PC
-installer. The global-launch page and download format have not yet been verified;
-Epic is a separate acquisition route outside Champagne's publisher-installer
-flow. Use only a Windows `.exe` or `.msi` linked by the publisher. If the
-official page does not provide one, record the actual download format instead
-of using a mirror or an unrelated launcher.
+The PC pre-download is available from Elementa's official page. Champagne's
+publisher flow can download a publisher-linked Windows `.exe` or `.msi` and run
+it in the managed game environment. The installer has been identified, but the
+launcher, game-data download, sign-in, update, and game session still need
+separate checks. Epic is a separate acquisition route outside this flow. Do not
+use mirrors or unrelated launchers.
 
 Before signing into the game, review the current global-launch rules. The
 publisher's published test rules prohibit simulator software and tools that
@@ -32,26 +42,32 @@ If the current rules allow the attempt:
 4. Keep the compatibility label unrated until the game reaches a stable,
    playable session. Note graphics, input, crashes, and later updates.
 
+### HoYoverse games — YAAGL route
+
+Champagne now lists Genshin Impact, Honkai: Star Rail, and Zenless Zone Zero in
+Discover. **Get YAAGL** opens its upstream release page; **Open in YAAGL** opens
+the matching macOS app when installed. Champagne also adds detected YAAGL apps
+to the library. YAAGL has its own Wine and graphics components; Champagne does
+not install or manage them. The YAAGL project says to use it at your own risk,
+so do not treat these routes as Champagne compatibility ratings.
+
+For each game, confirm its card opens the right YAAGL build, then separately
+record whether that build installs or detects the game, updates it, signs in,
+and reaches a stable session. YAAGL's release notes recommend macOS Sequoia or
+later for its current DXMT-based builds.
+
 ### ANANTA — global release 15 January 2027
 
-ANANTA's official PC storefront is Steam (app ID `4814120`). Use **Install via
-Steam** in Champagne, which keeps the account sign-in and Steam access flow
-inside Champagne. The Steam listing is planned for 14 January while the
-publisher states a 15 January global release; follow the availability shown by
-the official storefront for the user's region.
+NetEase announced an official PC client and a Steam version. The official PC
+client is not available yet, so Champagne cannot test that route before launch.
+The existing Steam route remains for the later Steam phase; do not treat it as
+the current priority. Once the official client is published, add and validate
+that publisher route before testing ANANTA through Steam.
 
-1. Complete Gate 1 below first to validate Champagne's direct Steam install
-   path with a small game already owned by the test account.
-2. When ANANTA becomes available, choose its Discover card and install through
-   Steam. Do not approve a purchase or enter credentials into another page.
-3. Record download completion, library registration, first launch, sign-in,
-   performance, and a later update as separate observations.
+Do not apply a compatibility rating until ANANTA completes a real play session.
+The official site has not published the Windows system requirements yet.
 
-Do not apply a Wine compatibility rating until the game has completed a real
-play session. The official page currently lists Windows system requirements as
-TBD, so there is no reliable compatibility prediction yet.
-
-## Gate 1: Direct Steam install in Champagne
+## Phase 2 — Gate 1: Direct Steam install in Champagne
 
 This is the first account-level test of Champagne's direct Steam download path.
 Use a small Windows game already owned by the test account. Do not buy anything
@@ -126,7 +142,13 @@ card says **Not tested in Champagne** because a working installer flow does
 not establish Wine game compatibility. WarZag is a native macOS app and
 intentionally uses its own route.
 
-References: [WarZag README](https://github.com/MAlMazrou/warzag#readme),
+References: [Silver Palace fair-game statement](https://silverpalace.elementagames.com/en-us/newsDetail?id=32),
+[Silver Palace official site](https://silverpalace.elementagames.com/en-us/),
+[YAAGL README](https://github.com/yaagl/yet-another-anime-game-launcher),
+[YAAGL releases](https://github.com/yaagl/yet-another-anime-game-launcher/releases/latest),
+[ANANTA official site](https://www.anantagame.com/),
+[ANANTA PC-client announcement](https://www.gamespress.com/ANANTA-the-Highly-Anticipated-Urban-Open-World-RPG-Announces-January-1),
+[WarZag README](https://github.com/MAlMazrou/warzag#readme),
 [WarZag official releases](https://github.com/MAlMazrou/warzag/releases/latest),
 [SuperTux downloads](https://www.supertux.org/download),
 [SuperTux on Steam](https://store.steampowered.com/app/1572920/SuperTux/).

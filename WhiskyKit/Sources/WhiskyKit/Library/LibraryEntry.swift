@@ -38,6 +38,8 @@ public struct LibrarySourceID: RawRepresentable, Hashable, Sendable, Codable {
     public static let steam = LibrarySourceID(rawValue: "steam")
     /// Native game launchers provided through WarZag.
     public static let warZag = LibrarySourceID(rawValue: "warzag")
+    /// HoYoverse game wrappers provided through YAAGL.
+    public static let yaagl = LibrarySourceID(rawValue: "yaagl")
 }
 
 /// One thing a person can launch, whatever put it there.

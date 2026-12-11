@@ -239,6 +239,8 @@ struct LibraryCard: View {
         }
         if item.source == .warZag {
             parts.append(String(localized: "library.card.launcher"))
+        } else if item.source == .yaagl {
+            parts.append("YAAGL")
         } else {
             if let lastPlayed {
                 parts.append(lastPlayed.formatted(.relative(presentation: .named)))

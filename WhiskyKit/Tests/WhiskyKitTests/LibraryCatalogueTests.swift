@@ -59,6 +59,24 @@ struct LibraryCatalogueTests {
         #expect(silverPalace.compatibilityProfileID == nil)
     }
 
+    @Test("YAAGL targets use their supported global macOS wrappers")
+    func yaaglTargetsUseSupportedWrappers() throws {
+        let targets = GameCatalogSeed.specialLauncherTargets
+
+        #expect(targets.map(\.id) == ["genshin-impact", "honkai-star-rail", "zenless-zone-zero"])
+        #expect(targets.map(\.installSources) == YaaglGame.allCases.map { [.yaagl($0)] })
+        #expect(YaaglGame.allCases.map(\.appBundleNames) == [
+            ["Yaagl.OS.app"],
+            ["Yaagl.HSR.OS.app"],
+            ["Yaagl.ZZZ.OS.app"]
+        ])
+        #expect(targets.allSatisfy { $0.compatibilityRating == nil })
+
+        let encoded = try JSONEncoder().encode(targets)
+        let decoded = try JSONDecoder().decode([GameCatalogEntry].self, from: encoded)
+        #expect(decoded == targets)
+    }
+
     @Test("Interrupted Steam setup retries even if the client file exists")
     func steamSetupMarkerSurvivesNewInstance() throws {
         let suite = "champagne.setup-test.\(UUID().uuidString)"
