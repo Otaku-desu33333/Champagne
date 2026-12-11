@@ -203,13 +203,11 @@ struct LibraryCard: View {
                 .padding(.vertical, 4)
                 .cardGlass(.capsule)
         case .idle:
-            if isActive {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 13))
-                    .frame(width: 30, height: 30)
-                    .cardGlass(.circle, interactive: true)
-                    .transition(.opacity.combined(with: .scale))
-            }
+            Label("Play", systemImage: "play.fill")
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .cardGlass(Capsule(), interactive: isActive)
         }
     }
 

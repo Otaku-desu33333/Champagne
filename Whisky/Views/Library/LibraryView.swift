@@ -50,9 +50,17 @@ struct LibraryView: View {
         LibrarySort.allCases.filter { !WhiskyApp.usesAppOnlyExperience || $0 != .bottle }
     }
 
+    private var visibleActivity: GameInstallActivity? {
+        guard let activity = bottleVM.gameInstallActivity,
+              search.isEmpty || activity.title.localizedCaseInsensitiveContains(search) else { return nil }
+        return activity
+    }
+
     private var visible: [LibraryRow] {
-        guard !search.isEmpty else { return model.rows }
-        return model.rows.filter { $0.item.name.localizedCaseInsensitiveContains(search) }
+        model.rows.filter { row in
+            guard row.id != visibleActivity?.libraryEntry?.id else { return false }
+            return search.isEmpty || row.item.name.localizedCaseInsensitiveContains(search)
+        }
     }
 
     /// Every input that changes what the grid should contain. Pins live in
@@ -64,16 +72,11 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let activity = bottleVM.gameInstallActivity {
-                installActivityCard(activity)
-            }
-            Group {
-                if model.rows.isEmpty {
-                    emptyState
-                } else {
-                    grid
-                }
+        Group {
+            if visible.isEmpty && visibleActivity == nil {
+                emptyState
+            } else {
+                grid
             }
         }
         .navigationTitle("library.title")
@@ -139,6 +142,9 @@ struct LibraryView: View {
                 columns: [GridItem(.adaptive(minimum: 180, maximum: 320), spacing: 14)],
                 spacing: 14
             ) {
+                if let activity = visibleActivity {
+                    installActivityCard(activity)
+                }
                 ForEach(visible) { row in
                     LibraryCard(
                         item: row.item,
@@ -155,33 +161,57 @@ struct LibraryView: View {
     }
 
     private func installActivityCard(_ activity: GameInstallActivity) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: installActivitySymbol(for: activity.phase))
-                    .font(.title3)
-                    .foregroundStyle(installActivityColor(for: activity.phase))
-                    .frame(width: 24)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: activity.phase == .complete ? "gamecontroller.fill" : "arrow.down.circle.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(ChampagneTheme.accent)
+                    .frame(width: 52, height: 52)
+                    .background(ChampagneTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(activity.title)
                         .font(.headline)
+                        .lineLimit(2)
                     Text(activity.message)
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundStyle(activity.phase == .failed ? .red : .secondary)
+                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                Spacer(minLength: 0)
+            }
 
-                Spacer(minLength: 8)
+            Spacer(minLength: 0)
 
-                if activity.phase == .failed {
+            if activity.phase == .complete, let entry = activity.libraryEntry {
+                Button {
+                    model.launch(LibraryRow(item: entry, bottleName: nil, lastPlayed: nil), bottles: bottles)
+                } label: {
+                    Label("Play", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+            } else if activity.phase == .failed, let entry = activity.libraryEntry {
+                HStack {
                     Button("Dismiss") { bottleVM.gameInstallActivity = nil }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
-                        .help("Dismiss installation status")
+                    Spacer()
+                    Button {
+                        model.launch(LibraryRow(item: entry, bottleName: nil, lastPlayed: nil), bottles: bottles)
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-            }
-
-            if activity.phase != .failed {
+            } else if activity.phase == .failed {
+                Button("Dismiss") { bottleVM.gameInstallActivity = nil }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Dismiss installation status")
+            } else {
                 if let progress = activity.progress {
                     ProgressView(value: progress)
                         .progressViewStyle(.linear)
@@ -195,32 +225,26 @@ struct LibraryView: View {
                 }
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ChampagneTheme.cardSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(ChampagneTheme.cardSurface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [.white.opacity(0.035), .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                }
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(ChampagneTheme.separator, lineWidth: 1)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
+        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
         .accessibilityElement(children: .contain)
-    }
-
-    private func installActivitySymbol(for phase: GameInstallActivity.Phase) -> String {
-        switch phase {
-        case .complete: "checkmark.circle.fill"
-        case .failed: "exclamationmark.triangle.fill"
-        case .downloading, .preparing, .installing, .waitingForSteam: "arrow.down.circle.fill"
-        }
-    }
-
-    private func installActivityColor(for phase: GameInstallActivity.Phase) -> Color {
-        switch phase {
-        case .complete: .green
-        case .failed: .red
-        case .downloading, .preparing, .installing, .waitingForSteam: ChampagneTheme.accent
-        }
     }
 
     @MainActor
@@ -230,6 +254,7 @@ struct LibraryView: View {
         while !Task.isCancelled {
             guard let currentActivity = bottleVM.gameInstallActivity,
                   currentActivity.id == activity.id else { return }
+            if currentActivity.phase == .complete || currentActivity.phase == .failed { return }
             guard currentActivity.phase == .waitingForSteam || currentActivity.phase == .downloading else {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 continue
@@ -244,19 +269,27 @@ struct LibraryView: View {
                 if progress?.installed == true {
                     pendingSteamAppIDsText = SteamInstallRequests.removing(appID, from: pendingSteamAppIDsText)
                     if legacyPendingSteamAppID == appID { legacyPendingSteamAppID = 0 }
+                    await model.reload(bottles: bottles)
+                    let entry = model.rows.first { row in
+                        guard case let .steam(installedAppID) = row.item.launch else { return false }
+                        return installedAppID == appID && row.item.bottleURL == bottleURL
+                    }?.item ?? LibraryEntry(
+                        id: "steam:\(bottleURL.path(percentEncoded: false)):\(appID)",
+                        name: activity.title,
+                        iconURL: nil,
+                        bottleURL: bottleURL,
+                        source: .steam,
+                        launch: .steam(appID: appID)
+                    )
                     bottleVM.gameInstallActivity = GameInstallActivity(
                         id: activity.id,
                         title: activity.title,
-                        message: "Installed \(activity.title).",
+                        message: "Ready to play.",
                         phase: .complete,
                         progress: 1,
-                        steamAppID: appID
+                        steamAppID: appID,
+                        libraryEntry: entry
                     )
-                    await model.reload(bottles: bottles)
-                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
-                    if bottleVM.gameInstallActivity?.id == activity.id {
-                        bottleVM.gameInstallActivity = nil
-                    }
                     return
                 }
 
@@ -268,7 +301,8 @@ struct LibraryView: View {
                         message: "Downloading \(currentActivity.title) in Steam…",
                         phase: .downloading,
                         progress: min(1, Double(downloaded) / Double(total)),
-                        steamAppID: appID
+                        steamAppID: appID,
+                        libraryEntry: currentActivity.libraryEntry
                     )
                     if bottleVM.gameInstallActivity != updatedActivity {
                         bottleVM.gameInstallActivity = updatedActivity
@@ -280,7 +314,8 @@ struct LibraryView: View {
                         message: "Steam is open. Sign in and follow its install prompt for \(currentActivity.title).",
                         phase: .waitingForSteam,
                         progress: nil,
-                        steamAppID: appID
+                        steamAppID: appID,
+                        libraryEntry: currentActivity.libraryEntry
                     )
                     if bottleVM.gameInstallActivity != updatedActivity {
                         bottleVM.gameInstallActivity = updatedActivity

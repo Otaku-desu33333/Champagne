@@ -83,6 +83,7 @@ struct GameInstallActivity: Equatable {
         case downloading
         case preparing
         case installing
+        case waitingForDownload
         case waitingForSteam
         case complete
         case failed
@@ -94,6 +95,7 @@ struct GameInstallActivity: Equatable {
     let phase: Phase
     let progress: Double?
     let steamAppID: Int?
+    var libraryEntry: LibraryEntry? = nil
 }
 
 @MainActor
