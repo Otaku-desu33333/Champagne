@@ -53,6 +53,7 @@ struct ContentView: View {
 
     @State var toast: ToastData?
     @State var corruptRegistryBackupURL: URL?
+    @State var publisherInstallerPrompt: PublisherInstallerPrompt?
 
     var body: some View {
         NavigationSplitView {
@@ -177,6 +178,23 @@ struct ContentView: View {
                 bottles: bottleVM.bottles,
                 toast: $toast
             )
+        }
+        .sheet(item: $publisherInstallerPrompt, onDismiss: {
+            guard let activity = bottleVM.gameInstallActivity,
+                  activity.phase == .waitingForDownload else { return }
+            bottleVM.gameInstallActivity = GameInstallActivity(
+                id: activity.id,
+                title: activity.title,
+                message: "No installer was selected. You can try again from Discover.",
+                phase: .failed,
+                progress: nil,
+                steamAppID: activity.steamAppID,
+                libraryEntry: activity.libraryEntry
+            )
+        }) { prompt in
+            PublisherInstallBrowser(gameTitle: prompt.title, pageURL: prompt.pageURL) { installerURL in
+                prompt.startInstall(installerURL)
+            }
         }
         .onChange(of: selected) { oldValue, newValue in
             if newValue != nil {

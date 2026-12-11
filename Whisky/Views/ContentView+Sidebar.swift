@@ -178,10 +178,15 @@ extension ContentView {
                 .disabled(bottle.inFlight)
                 .id(bottle.url)
         } else if selectedPage == .discover {
-            GameDiscoverView {
-                selected = nil
-                selectedPage = .library
-            }
+            GameDiscoverView(
+                showLibrary: {
+                    selected = nil
+                    selectedPage = .library
+                },
+                presentPublisherInstaller: { prompt in
+                    publisherInstallerPrompt = prompt
+                }
+            )
         } else if selectedPage == .library || bottleVM.countActive() > 0 {
             LibraryView(selectedBottle: $selected, refresh: $triggerRefresh) {
                 selected = nil

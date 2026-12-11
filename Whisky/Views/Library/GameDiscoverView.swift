@@ -27,6 +27,7 @@ struct GameDiscoverView: View {
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var bottleVM: BottleVM
     var showLibrary: () -> Void
+    var presentPublisherInstaller: (PublisherInstallerPrompt) -> Void
     @State private var searchText = ""
     @State private var installing = false
     @State private var publisherInstallStatus: String?
@@ -35,7 +36,6 @@ struct GameDiscoverView: View {
     @AppStorage("champagne.pendingSteamAppIDs") private var pendingIDsText = ""
     @State private var installProgress: [Int: SteamLibrary.InstallProgress] = [:]
     @State private var installedSteamIDs: Set<Int> = []
-    @State private var publisherPrompt: PublisherInstallerPrompt?
     @State private var installedYaaglApps = YaaglIntegration.installedAppURLs
 
     private var pendingAppIDs: [Int] {
@@ -166,20 +166,6 @@ struct GameDiscoverView: View {
             }
         } message: {
             Text(bottleVM.steamSetupError ?? "")
-        }
-        .sheet(item: $publisherPrompt, onDismiss: {
-            guard let activity = bottleVM.gameInstallActivity,
-                  activity.phase == .waitingForDownload else { return }
-            updateLibraryInstall(
-                id: activity.id,
-                title: activity.title,
-                message: "No installer was selected. You can try again from Discover.",
-                phase: .failed
-            )
-        }) { prompt in
-            PublisherInstallBrowser(gameTitle: prompt.title, pageURL: prompt.pageURL) { installerURL in
-                startPublisherInstaller(installerURL, title: prompt.title, activityID: prompt.activityID)
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             let installed = YaaglIntegration.installedAppURLs
@@ -420,7 +406,15 @@ struct GameDiscoverView: View {
                     message: "Choose the official installer in the publisher window…",
                     phase: .waitingForDownload
                 )
-                publisherPrompt = PublisherInstallerPrompt(title: title, pageURL: url, activityID: activityID)
+                presentPublisherInstaller(PublisherInstallerPrompt(
+                    title: title,
+                    pageURL: url,
+                    activityID: activityID,
+                    startInstall: { installerURL in
+                        startPublisherInstaller(installerURL, title: title, activityID: activityID)
+                    }
+                ))
+                showLibrary()
             } label: {
                 Label("discover.installFromPublisher", systemImage: "arrow.down.circle")
             }
@@ -676,7 +670,6 @@ struct GameDiscoverView: View {
 
     @MainActor
     private func startPublisherInstaller(_ installerURL: URL, title: String, activityID: UUID) {
-        publisherPrompt = nil
         guard !installing, bottleVM.steamSetupToken == nil,
               !hasActiveGameInstall || bottleVM.gameInstallActivity?.id == activityID else {
             publisherInstallFailed = true
@@ -1090,11 +1083,4 @@ private struct GameNotesButton: View {
                 .padding(12)
         }
     }
-}
-
-private struct PublisherInstallerPrompt: Identifiable {
-    let title: String
-    let pageURL: URL
-    let activityID: UUID
-    var id: String { activityID.uuidString }
 }

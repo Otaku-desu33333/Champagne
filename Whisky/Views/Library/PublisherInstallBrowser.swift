@@ -20,6 +20,15 @@ import AppKit
 import SwiftUI
 import WebKit
 
+struct PublisherInstallerPrompt: Identifiable {
+    let title: String
+    let pageURL: URL
+    let activityID: UUID
+    let startInstall: (URL) -> Void
+
+    var id: UUID { activityID }
+}
+
 /// Keeps a curated publisher's download flow inside Champagne, then runs only
 /// a Windows installer the user explicitly downloaded and chose to install.
 struct PublisherInstallBrowser: View {
