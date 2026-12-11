@@ -55,7 +55,10 @@ struct LibraryCatalogueTests {
 
         let silverPalace = try #require(targets.first { $0.id == "silver-palace" })
         #expect(silverPalace.installSources == [
-            .publisherDownloadPage(URL(string: "https://silverpalace.elementagames.com/en-us/")!)
+            .publisherDirectInstaller(URL(string:
+                "https://hestore.elementagames.com/api/he/download?"
+                    + "appId=sdk_launchen_prod&source=KHNpZ21vYnx8KQ&platform=global_prod"
+            )!)
         ])
         #expect(silverPalace.compatibilityRating == nil)
         #expect(silverPalace.compatibilityProfileID == nil)
@@ -67,7 +70,7 @@ struct LibraryCatalogueTests {
 
         #expect(targets.map(\.id) == [
             "genshin-impact", "honkai-star-rail", "honkai-impact-3rd",
-            "zenless-zone-zero", "snowbreak-containment-zone", "petit-planet"
+            "zenless-zone-zero", "petit-planet"
         ])
         #expect(targets.map(\.installSources) == YaaglGame.allCases.map { [.yaagl($0)] })
         #expect(YaaglGame.allCases.map(\.appBundleNames) == [
@@ -75,7 +78,6 @@ struct LibraryCatalogueTests {
             ["Yaagl HSR OS.app"],
             ["Yaagl Honkai Global.app"],
             ["Yaagl ZZZ OS.app"],
-            ["Yaagl SCZ OS.app"],
             ["Yaagl PP OS.app"]
         ])
         #expect(YaaglGame.allCases.map(\.appBundleIdentifier) == [
@@ -83,15 +85,12 @@ struct LibraryCatalogueTests {
             "com.3shain.yaagl.hkrpg.os",
             "com.3shain.yaagl.bh3.glb",
             "com.3shain.yaagl.nap.os",
-            "com.3shain.yaagl.scz.os",
             "com.3shain.yaagl.hyg.os"
         ])
         #expect(targets.allSatisfy { $0.compatibilityRating == nil })
         #expect(YaaglGame.petitPlanet.releasePageURL.absoluteString.contains("0.4.1-alpha2"))
-        #expect(YaaglGame.snowbreakContainmentZone.releasePageURL.absoluteString.contains("0.4.1-alpha2"))
         #expect(targets.last?.compatibilityIssue?.contains("pre-release") == true)
         #expect(targets[2].compatibilityIssue?.contains("compatibility list does not cover") == true)
-        #expect(targets[4].compatibilityIssue?.contains("compatibility list does not cover") == true)
 
         let encoded = try JSONEncoder().encode(targets)
         let decoded = try JSONDecoder().decode([GameCatalogEntry].self, from: encoded)

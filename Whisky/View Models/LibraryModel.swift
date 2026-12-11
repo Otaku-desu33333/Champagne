@@ -18,6 +18,7 @@
 
 import AppKit
 import Combine
+import CryptoKit
 import Foundation
 import WhiskyKit
 
@@ -372,12 +373,17 @@ enum WarZagIntegration {
     }
 }
 
-/// YAAGL publishes one macOS app wrapper per supported game. It
-/// keeps its own Wine/runtime data, so Champagne only discovers and opens the
-/// app; it does not modify YAAGL's prefix or game files.
+/// YAAGL publishes one macOS app wrapper per supported game. Champagne owns
+/// acquisition and app placement; YAAGL keeps its own Wine/runtime and game data.
 enum YaaglIntegration {
+    static var managedApplicationsDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Applications/Champagne Launchers/YAAGL", directoryHint: .isDirectory)
+    }
+
     static func installedAppURL(for game: YaaglGame) -> URL? {
-        let applicationDirectories = FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
+        let applicationDirectories = [managedApplicationsDirectory]
+            + FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask)
             + FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask)
         let candidates = applicationDirectories.flatMap { directory in
             game.appBundleNames.map { directory.appending(path: $0, directoryHint: .isDirectory) }
@@ -406,6 +412,169 @@ enum YaaglIntegration {
                 source: .yaagl,
                 launch: .nativeApp(appURL)
             )
+        }
+    }
+
+    static func install(_ game: YaaglGame) async throws -> URL {
+        let releasePath = game.releaseTag == "latest" ? "latest" : "tags/\(game.releaseTag)"
+        let releaseURL = URL(string:
+            "https://api.github.com/repos/yaagl/yet-another-anime-game-launcher/releases/\(releasePath)"
+        )!
+        var request = URLRequest(url: releaseURL)
+        request.setValue("Champagne", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (releaseData, releaseResponse) = try await URLSession.shared.data(for: request)
+        guard let releaseHTTP = releaseResponse as? HTTPURLResponse,
+              releaseHTTP.statusCode == 200,
+              releaseHTTP.url?.host == "api.github.com" else {
+            throw yaaglDownloadError("Champagne couldn’t read YAAGL’s official release details.")
+        }
+
+        let release = try JSONDecoder().decode(YaaglRelease.self, from: releaseData)
+        let expectsPrerelease = game.releaseTag.contains("alpha")
+        guard (game.releaseTag == "latest" || release.tagName == game.releaseTag),
+              release.prerelease == expectsPrerelease else {
+            throw yaaglDownloadError("YAAGL’s release details didn’t match the expected version.")
+        }
+        guard let asset = release.assets.first(where: { $0.name == game.releaseAssetName }),
+              let checksum = asset.digest, checksum.lowercased().hasPrefix("sha256:") else {
+            throw yaaglDownloadError(
+                "YAAGL’s official release doesn’t include the expected app package and checksum."
+            )
+        }
+        guard let assetURL = URL(string: asset.browserDownloadURL),
+              assetURL.scheme == "https",
+              assetURL.host == "github.com",
+              assetURL.path.contains("/releases/download/\(release.tagName)/\(game.releaseAssetName)") else {
+            throw yaaglDownloadError("YAAGL’s official release returned an unexpected app address.")
+        }
+
+        let workDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "Champagne-YAAGL-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workDirectory) }
+
+        let (temporaryURL, assetResponse) = try await URLSession.shared.download(from: assetURL)
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
+        guard let assetHTTP = assetResponse as? HTTPURLResponse,
+              assetHTTP.statusCode == 200,
+              let finalURL = assetHTTP.url,
+              finalURL.scheme == "https",
+              let host = finalURL.host,
+              host == "githubusercontent.com" || host.hasSuffix(".githubusercontent.com") else {
+            throw yaaglDownloadError("YAAGL’s app package didn’t finish from an official GitHub download address.")
+        }
+
+        let downloadedSize = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)[.size] as? NSNumber
+        guard downloadedSize?.int64Value == asset.size else {
+            throw yaaglDownloadError("YAAGL’s app package was incomplete. Try again.")
+        }
+        let downloadedDigest = SHA256.hash(data: try Data(contentsOf: temporaryURL))
+            .map { String(format: "%02x", $0) }.joined()
+        guard downloadedDigest == String(checksum.dropFirst("sha256:".count)).lowercased() else {
+            throw yaaglDownloadError("YAAGL’s app package failed its SHA-256 check.")
+        }
+
+        let archiveURL = workDirectory.appending(path: asset.name)
+        try FileManager.default.moveItem(at: temporaryURL, to: archiveURL)
+        let appSourceURL: URL
+        if asset.name.hasSuffix(".app.tar.gz") {
+            let extractionDirectory = workDirectory.appending(path: "extracted", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: extractionDirectory, withIntermediateDirectories: true)
+            try Tar.untar(tarBall: archiveURL, toURL: extractionDirectory)
+            guard let bundle = appBundle(in: extractionDirectory, matching: game.appBundleIdentifier) else {
+                throw yaaglDownloadError("The YAAGL archive didn’t contain the expected \(game.title) app.")
+            }
+            appSourceURL = bundle
+        } else {
+            let mountPoint = workDirectory.appending(path: "mounted", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+            let mount = Process()
+            mount.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            mount.arguments = [
+                "attach", "-quiet", "-readonly", "-nobrowse", "-mountpoint", mountPoint.path, archiveURL.path
+            ]
+            try mount.run()
+            mount.waitUntilExit()
+            guard mount.terminationStatus == 0 else {
+                throw yaaglDownloadError("Champagne couldn’t open YAAGL’s app image.")
+            }
+            defer {
+                let detach = Process()
+                detach.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+                detach.arguments = ["detach", "-quiet", mountPoint.path]
+                do {
+                    try detach.run()
+                    detach.waitUntilExit()
+                } catch {}
+            }
+            guard let bundle = appBundle(in: mountPoint, matching: game.appBundleIdentifier) else {
+                throw yaaglDownloadError("YAAGL’s app image didn’t contain the expected \(game.title) app.")
+            }
+            appSourceURL = bundle
+            return try copyInstalledApp(appSourceURL, for: game)
+        }
+        return try copyInstalledApp(appSourceURL, for: game)
+    }
+
+    private static func appBundle(in directory: URL, matching bundleIdentifier: String) -> URL? {
+        let children = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )?.compactMap { $0 as? URL } ?? []
+        return ([directory] + children).first { url in
+            url.pathExtension == "app" && Bundle(url: url)?.bundleIdentifier == bundleIdentifier
+        }
+    }
+
+    private static func copyInstalledApp(_ sourceURL: URL, for game: YaaglGame) throws -> URL {
+        let appName = game.appBundleNames[0]
+        try FileManager.default.createDirectory(at: managedApplicationsDirectory, withIntermediateDirectories: true)
+        let destinationURL = managedApplicationsDirectory.appending(path: appName, directoryHint: .isDirectory)
+        guard !FileManager.default.fileExists(atPath: destinationURL.path) else {
+            throw yaaglDownloadError("A YAAGL app already exists in Champagne’s managed launcher folder.")
+        }
+        do {
+            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+        } catch {
+            try? FileManager.default.removeItem(at: destinationURL)
+            throw error
+        }
+        guard Bundle(url: destinationURL)?.bundleIdentifier == game.appBundleIdentifier else {
+            try? FileManager.default.removeItem(at: destinationURL)
+            throw yaaglDownloadError("The installed YAAGL app failed its bundle identity check.")
+        }
+        return destinationURL
+    }
+
+    private static func yaaglDownloadError(_ message: String) -> NSError {
+        NSError(domain: "ChampagneYAAGLInstall", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    private struct YaaglRelease: Decodable {
+        let tagName: String
+        let prerelease: Bool
+        let assets: [YaaglReleaseAsset]
+
+        enum CodingKeys: String, CodingKey {
+            case tagName = "tag_name"
+            case prerelease
+            case assets
+        }
+    }
+
+    private struct YaaglReleaseAsset: Decodable {
+        let name: String
+        let browserDownloadURL: String
+        let digest: String?
+        let size: Int64
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case browserDownloadURL = "browser_download_url"
+            case digest
+            case size
         }
     }
 }

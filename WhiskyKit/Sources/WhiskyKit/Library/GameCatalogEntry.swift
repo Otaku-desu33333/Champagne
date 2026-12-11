@@ -91,7 +91,6 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
     case honkaiStarRail
     case honkaiImpact3rd
     case zenlessZoneZero
-    case snowbreakContainmentZone
     case petitPlanet
 
     public var title: String {
@@ -100,7 +99,6 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .honkaiStarRail: "Honkai: Star Rail"
         case .honkaiImpact3rd: "Honkai Impact 3rd"
         case .zenlessZoneZero: "Zenless Zone Zero"
-        case .snowbreakContainmentZone: "Snowbreak: Containment Zone"
         case .petitPlanet: "Petit Planet"
         }
     }
@@ -111,7 +109,6 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .honkaiStarRail: "honkai-star-rail"
         case .honkaiImpact3rd: "honkai-impact-3rd"
         case .zenlessZoneZero: "zenless-zone-zero"
-        case .snowbreakContainmentZone: "snowbreak-containment-zone"
         case .petitPlanet: "petit-planet"
         }
     }
@@ -122,7 +119,6 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .honkaiStarRail: ["Star Rail", "HSR"]
         case .honkaiImpact3rd: ["HI3", "HI3rd"]
         case .zenlessZoneZero: ["ZZZ"]
-        case .snowbreakContainmentZone: ["Snowbreak", "SCZ"]
         case .petitPlanet: []
         }
     }
@@ -134,7 +130,6 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .honkaiStarRail: ["Yaagl HSR OS.app"]
         case .honkaiImpact3rd: ["Yaagl Honkai Global.app"]
         case .zenlessZoneZero: ["Yaagl ZZZ OS.app"]
-        case .snowbreakContainmentZone: ["Yaagl SCZ OS.app"]
         case .petitPlanet: ["Yaagl PP OS.app"]
         }
     }
@@ -145,17 +140,35 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .honkaiStarRail: "com.3shain.yaagl.hkrpg.os"
         case .honkaiImpact3rd: "com.3shain.yaagl.bh3.glb"
         case .zenlessZoneZero: "com.3shain.yaagl.nap.os"
-        case .snowbreakContainmentZone: "com.3shain.yaagl.scz.os"
         case .petitPlanet: "com.3shain.yaagl.hyg.os"
+        }
+    }
+
+    /// Release tag for the official wrapper package. Core supported games use
+    /// the latest stable-compatible wrapper; experimental titles stay pinned.
+    public var releaseTag: String {
+        switch self {
+        case .genshinImpact, .honkaiStarRail, .zenlessZoneZero: "latest"
+        case .honkaiImpact3rd, .petitPlanet: "0.4.1-alpha2"
+        }
+    }
+
+    public var releaseAssetName: String {
+        switch self {
+        case .genshinImpact: "Yaagl.OS.app.tar.gz"
+        case .honkaiStarRail: "Yaagl.HSR.OS.app.tar.gz"
+        case .honkaiImpact3rd: "Yaagl.Honkai.Global.dmg"
+        case .zenlessZoneZero: "Yaagl.ZZZ.OS.app.tar.gz"
+        case .petitPlanet: "Yaagl.PP.OS.app.tar.gz"
         }
     }
 
     public var releasePageURL: URL {
         let base = "https://github.com/yaagl/yet-another-anime-game-launcher/releases"
         switch self {
-        case .petitPlanet, .snowbreakContainmentZone:
+        case .honkaiImpact3rd, .petitPlanet:
             return URL(string: "\(base)/tag/0.4.1-alpha2")!
-        case .genshinImpact, .honkaiStarRail, .honkaiImpact3rd, .zenlessZoneZero:
+        case .genshinImpact, .honkaiStarRail, .zenlessZoneZero:
             return URL(string: "\(base)/latest")!
         }
     }
@@ -165,8 +178,9 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .petitPlanet:
             "YAAGL support is pre-release 0.4.1-alpha2. Upstream warns that rendering may be incomplete. "
                 + "Its release notes recommend ARM Wine 11.22 with the Steam patch."
-        case .honkaiImpact3rd, .snowbreakContainmentZone:
-            "YAAGL builds these global launchers, but its compatibility list does not cover them. Champagne has not tested them."
+        case .honkaiImpact3rd:
+            "YAAGL builds this global launcher, but its README doesn’t list it as compatible. "
+                + "Champagne has not tested it."
         case .genshinImpact, .honkaiStarRail, .zenlessZoneZero:
             "Uses YAAGL's separate runtime. Champagne has not tested the game; YAAGL says to use it at your own risk."
         }
@@ -244,10 +258,15 @@ public enum GameCatalogSeed {
             compatibilityIssue: "Silver Palace's test rules prohibit software that modifies the operating environment. "
                 + "Confirm the current public-build rules before running it through Wine.",
             installSources: [
-                .publisherDirectInstaller(URL(string: "https://hestore.elementagames.com/api/he/download?appId=sdk_launchen_prod&source=KHNpZ21vYnx8KQ&platform=global_prod")!)
+                .publisherDirectInstaller(silverPalaceInstallerURL)
             ]
         )
     ]
+
+    private static let silverPalaceInstallerURL = URL(string:
+        "https://hestore.elementagames.com/api/he/download?"
+            + "appId=sdk_launchen_prod&source=KHNpZ21vYnx8KQ&platform=global_prod"
+    )!
 
     /// A free, cross-platform title with an official Windows installer and a
     /// Steam listing. It exercises both acquisition routes without implying

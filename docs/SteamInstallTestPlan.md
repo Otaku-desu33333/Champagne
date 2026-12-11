@@ -49,31 +49,24 @@ If the current rules allow the attempt:
 
 ### YAAGL game launchers
 
-Champagne lists Genshin Impact, Honkai: Star Rail, Honkai Impact 3rd (global),
-Zenless Zone Zero, Snowbreak: Containment Zone (global), and Petit Planet.
-**Get YAAGL** opens its upstream releases; **Open in YAAGL** opens the matching
-macOS app when installed. Champagne also adds detected YAAGL apps to the
-library using their published bundle names and identifiers. YAAGL has its own
-Wine and graphics components; Champagne does not install or manage them.
+Champagne downloads the official YAAGL app package directly from GitHub, checks
+the release's SHA-256 digest, installs it in `~/Applications/Champagne Launchers/YAAGL`,
+and opens it from the game card. The YAAGL window remains its own app; YAAGL
+owns game sign-in, game download, and updates. Champagne no longer sends the
+user to the release page or asks them to move the app by hand.
 
-YAAGL's current README compatibility list covers Genshin, Star Rail, and
-Zenless Zone Zero. Its release workflow also builds global Honkai Impact 3rd
-and Snowbreak launchers, but those games are not in the README's compatibility
-list. Champagne leaves all YAAGL routes unrated; treat those two as especially
-unverified, not as confirmed supported games.
+Genshin, Star Rail, and Zenless Zone Zero use YAAGL's latest stable wrappers.
+Honkai Impact 3rd (global) and Petit Planet use the pinned `0.4.1-alpha2`
+packages because their current assets are pre-release builds. YAAGL's README
+lists compatibility coverage for Genshin, Star Rail, and Zenless Zone Zero;
+Honkai Impact 3rd is not on that list. Petit Planet has a rendering warning and
+YAAGL recommends ARM Wine 11.22 with its Steam patch. Keep every route unrated
+until its game reaches a stable session. Snowbreak is omitted because the
+current YAAGL release has no Snowbreak package.
 
-The Snowbreak route opens YAAGL's `0.4.1-alpha2` pre-release because that is
-the release that packages its global launcher. Petit Planet uses the same
-pre-release and has an explicit rendering warning from YAAGL.
-
-YAAGL warns that Petit Planet rendering may be incomplete and recommends ARM
-Wine 11.22 with its Steam patch. Keep it unrated until its server is available
-and a real session has been checked.
-
-For each game, confirm its card opens the YAAGL release page, then separately
-record whether the matching build installs or detects the game, updates it,
-signs in, and reaches a stable session. YAAGL's release notes recommend macOS
-Sequoia or later for its current DXMT-based builds.
+YAAGL recommends macOS Sequoia or later for its current DXMT-based builds.
+Installation, sign-in, game download, update, and stable play session are
+separate checks.
 
 ### ANANTA — global release 15 January 2027
 
@@ -110,12 +103,12 @@ diagnostics.
 Record the failed step and the visible message. Redact account names and any
 codes from screenshots before sharing them.
 
-## Deferred: Warframe and WarZag
+## Warframe through WarZag — third priority
 
-Warframe testing is on the back burner until the Silver Palace and ANANTA
-launch attempts are complete. WarZag remains a separate macOS app with its own
-game runtime and Digital Extremes installer. A successful WarZag run does
-**not** test Champagne's Wine runtime or Steam client install flow.
+WarZag remains a separate macOS app with its own game runtime and Digital
+Extremes installer. Champagne's target is to own its package download and
+installation, then open its native UI from the Warframe card. A successful
+WarZag run does **not** test Champagne's Wine runtime or Steam client install flow.
 
 Champagne's Warframe card links to WarZag's official releases and opens WarZag
 when it is installed. Champagne adds the WarZag app itself to the library when

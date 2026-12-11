@@ -362,7 +362,6 @@ struct GameDiscoverView: View {
         case "honkai-star-rail": "star.fill"
         case "honkai-impact-3rd": "sparkles"
         case "zenless-zone-zero": "bolt.fill"
-        case "snowbreak-containment-zone": "snowflake"
         case "petit-planet": "globe.americas.fill"
         case "supertux": "snowflake"
         default: "gamecontroller.fill"
@@ -425,7 +424,8 @@ struct GameDiscoverView: View {
             if let appURL = installedYaaglApps[game] {
                 Button {
                     if !NSWorkspace.shared.open(appURL) {
-                        openURL(game.releasePageURL)
+                        publisherInstallFailed = true
+                        publisherInstallStatus = "Champagne couldn’t open YAAGL for \(game.title)."
                     }
                 } label: {
                     Label("Open in YAAGL", systemImage: "play.fill")
@@ -433,11 +433,12 @@ struct GameDiscoverView: View {
                 .buttonStyle(.bordered)
             } else {
                 Button {
-                    openURL(game.releasePageURL)
+                    startYaaglInstallation(game)
                 } label: {
-                    Label("Get YAAGL", systemImage: "arrow.down.app")
+                    Label("Install YAAGL", systemImage: "arrow.down.app")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderedProminent)
+                .disabled(installing || bottleVM.steamSetupToken != nil)
             }
         case .warZag:
             Button {
@@ -632,6 +633,31 @@ struct GameDiscoverView: View {
             }
             if let installerURL {
                 try? FileManager.default.removeItem(at: installerURL.deletingLastPathComponent())
+            }
+        }
+    }
+
+    @MainActor
+    private func startYaaglInstallation(_ game: YaaglGame) {
+        guard !installing, bottleVM.steamSetupToken == nil else { return }
+        installing = true
+        publisherInstallFailed = false
+        publisherInstallStatus = "Downloading YAAGL for \(game.title)…"
+
+        Task {
+            defer { installing = false }
+            do {
+                let appURL = try await YaaglIntegration.install(game)
+                installedYaaglApps = YaaglIntegration.installedAppURLs
+                publisherInstallStatus = "Installed YAAGL for \(game.title). Opening its sign-in and download window…"
+                guard NSWorkspace.shared.open(appURL) else {
+                    publisherInstallFailed = true
+                    publisherInstallStatus = "YAAGL is installed, but macOS couldn’t open it."
+                    return
+                }
+            } catch {
+                publisherInstallFailed = true
+                publisherInstallStatus = "Couldn’t install YAAGL for \(game.title): \(error.localizedDescription)"
             }
         }
     }
