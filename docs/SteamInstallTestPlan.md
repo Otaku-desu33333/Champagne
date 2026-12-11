@@ -59,10 +59,10 @@ later for its current DXMT-based builds.
 ### ANANTA — global release 15 January 2027
 
 NetEase announced an official PC client and a Steam version. The official PC
-client is not available yet, so Champagne cannot test that route before launch.
-The existing Steam route remains for the later Steam phase; do not treat it as
-the current priority. Once the official client is published, add and validate
-that publisher route before testing ANANTA through Steam.
+client is not available yet, so Champagne's card currently opens the official
+publisher page instead of offering a Steam install. The Steam app (ID `4814120`)
+is deferred to Phase 2. Once the official client is published, connect its
+installer and validate that route before adding ANANTA's Steam route.
 
 Do not apply a compatibility rating until ANANTA completes a real play session.
 The official site has not published the Windows system requirements yet.

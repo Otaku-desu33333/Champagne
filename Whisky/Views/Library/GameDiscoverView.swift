@@ -403,6 +403,13 @@ struct GameDiscoverView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(installing || bottleVM.steamSetupToken != nil)
+        case let .publisherPage(url):
+            Button {
+                openURL(url)
+            } label: {
+                Label("Visit publisher", systemImage: "arrow.up.right")
+            }
+            .buttonStyle(.bordered)
         case let .yaagl(game):
             if let appURL = installedYaaglApps[game] {
                 Button {

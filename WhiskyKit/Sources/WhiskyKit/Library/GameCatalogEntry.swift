@@ -74,6 +74,8 @@ public enum GameInstallSource: Hashable, Sendable, Codable {
     /// Use the publisher's official page to download its installer directly to
     /// the Mac, then run it in Champagne's managed game environment.
     case publisherDownloadPage(URL)
+    /// Visit the publisher's official page when its PC installer is not public.
+    case publisherPage(URL)
     /// Open the matching macOS app from YAAGL, which supplies its own Wine and
     /// graphics components for these titles.
     case yaagl(YaaglGame)
@@ -183,7 +185,9 @@ public enum GameCatalogSeed {
             id: "ananta",
             title: "ANANTA",
             aliases: ["Ananta"],
-            installSources: [.steam(appID: 4_814_120)]
+            compatibilityIssue: "The official PC client is announced but not available yet. "
+                + "This opens ANANTA's publisher page until its installer is released.",
+            installSources: [.publisherPage(URL(string: "https://www.anantagame.com/")!)]
         ),
         GameCatalogEntry(
             id: "silver-palace",
