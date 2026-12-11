@@ -83,18 +83,22 @@ public enum GameInstallSource: Hashable, Sendable, Codable {
     case warZag
 }
 
-/// HoYoverse titles with a current macOS wrapper in YAAGL's global releases.
+/// Games with a current macOS wrapper in YAAGL's global releases.
 public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
     case genshinImpact
     case honkaiStarRail
+    case honkaiImpact3rd
     case zenlessZoneZero
+    case snowbreakContainmentZone
     case petitPlanet
 
     public var title: String {
         switch self {
         case .genshinImpact: "Genshin Impact"
         case .honkaiStarRail: "Honkai: Star Rail"
+        case .honkaiImpact3rd: "Honkai Impact 3rd"
         case .zenlessZoneZero: "Zenless Zone Zero"
+        case .snowbreakContainmentZone: "Snowbreak: Containment Zone"
         case .petitPlanet: "Petit Planet"
         }
     }
@@ -103,7 +107,9 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         switch self {
         case .genshinImpact: "genshin-impact"
         case .honkaiStarRail: "honkai-star-rail"
+        case .honkaiImpact3rd: "honkai-impact-3rd"
         case .zenlessZoneZero: "zenless-zone-zero"
+        case .snowbreakContainmentZone: "snowbreak-containment-zone"
         case .petitPlanet: "petit-planet"
         }
     }
@@ -112,7 +118,9 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         switch self {
         case .genshinImpact: ["Genshin", "GI"]
         case .honkaiStarRail: ["Star Rail", "HSR"]
+        case .honkaiImpact3rd: ["HI3", "HI3rd"]
         case .zenlessZoneZero: ["ZZZ"]
+        case .snowbreakContainmentZone: ["Snowbreak", "SCZ"]
         case .petitPlanet: []
         }
     }
@@ -122,7 +130,9 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         switch self {
         case .genshinImpact: ["Yaagl OS.app"]
         case .honkaiStarRail: ["Yaagl HSR OS.app"]
+        case .honkaiImpact3rd: ["Yaagl Honkai Global.app"]
         case .zenlessZoneZero: ["Yaagl ZZZ OS.app"]
+        case .snowbreakContainmentZone: ["Yaagl SCZ OS.app"]
         case .petitPlanet: ["Yaagl PP OS.app"]
         }
     }
@@ -131,7 +141,9 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         switch self {
         case .genshinImpact: "com.3shain.yaagl.os"
         case .honkaiStarRail: "com.3shain.yaagl.hkrpg.os"
+        case .honkaiImpact3rd: "com.3shain.yaagl.bh3.glb"
         case .zenlessZoneZero: "com.3shain.yaagl.nap.os"
+        case .snowbreakContainmentZone: "com.3shain.yaagl.scz.os"
         case .petitPlanet: "com.3shain.yaagl.hyg.os"
         }
     }
@@ -139,9 +151,9 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
     public var releasePageURL: URL {
         let base = "https://github.com/yaagl/yet-another-anime-game-launcher/releases"
         switch self {
-        case .petitPlanet:
+        case .petitPlanet, .snowbreakContainmentZone:
             return URL(string: "\(base)/tag/0.4.1-alpha2")!
-        case .genshinImpact, .honkaiStarRail, .zenlessZoneZero:
+        case .genshinImpact, .honkaiStarRail, .honkaiImpact3rd, .zenlessZoneZero:
             return URL(string: "\(base)/latest")!
         }
     }
@@ -151,6 +163,8 @@ public enum YaaglGame: String, CaseIterable, Hashable, Sendable, Codable {
         case .petitPlanet:
             "YAAGL support is pre-release 0.4.1-alpha2. Upstream warns that rendering may be incomplete. "
                 + "Its release notes recommend ARM Wine 11.22 with the Steam patch."
+        case .honkaiImpact3rd, .snowbreakContainmentZone:
+            "YAAGL builds these global launchers, but its compatibility list does not cover them. Champagne has not tested them."
         case .genshinImpact, .honkaiStarRail, .zenlessZoneZero:
             "Uses YAAGL's separate runtime. Champagne has not tested the game; YAAGL says to use it at your own risk."
         }

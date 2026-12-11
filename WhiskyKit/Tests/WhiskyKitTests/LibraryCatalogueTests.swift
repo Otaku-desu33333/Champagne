@@ -66,24 +66,32 @@ struct LibraryCatalogueTests {
         let targets = GameCatalogSeed.specialLauncherTargets
 
         #expect(targets.map(\.id) == [
-            "genshin-impact", "honkai-star-rail", "zenless-zone-zero", "petit-planet"
+            "genshin-impact", "honkai-star-rail", "honkai-impact-3rd",
+            "zenless-zone-zero", "snowbreak-containment-zone", "petit-planet"
         ])
         #expect(targets.map(\.installSources) == YaaglGame.allCases.map { [.yaagl($0)] })
         #expect(YaaglGame.allCases.map(\.appBundleNames) == [
             ["Yaagl OS.app"],
             ["Yaagl HSR OS.app"],
+            ["Yaagl Honkai Global.app"],
             ["Yaagl ZZZ OS.app"],
+            ["Yaagl SCZ OS.app"],
             ["Yaagl PP OS.app"]
         ])
         #expect(YaaglGame.allCases.map(\.appBundleIdentifier) == [
             "com.3shain.yaagl.os",
             "com.3shain.yaagl.hkrpg.os",
+            "com.3shain.yaagl.bh3.glb",
             "com.3shain.yaagl.nap.os",
+            "com.3shain.yaagl.scz.os",
             "com.3shain.yaagl.hyg.os"
         ])
         #expect(targets.allSatisfy { $0.compatibilityRating == nil })
         #expect(YaaglGame.petitPlanet.releasePageURL.absoluteString.contains("0.4.1-alpha2"))
+        #expect(YaaglGame.snowbreakContainmentZone.releasePageURL.absoluteString.contains("0.4.1-alpha2"))
         #expect(targets.last?.compatibilityIssue?.contains("pre-release") == true)
+        #expect(targets[2].compatibilityIssue?.contains("compatibility list does not cover") == true)
+        #expect(targets[4].compatibilityIssue?.contains("compatibility list does not cover") == true)
 
         let encoded = try JSONEncoder().encode(targets)
         let decoded = try JSONDecoder().decode([GameCatalogEntry].self, from: encoded)

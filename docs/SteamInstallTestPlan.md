@@ -42,26 +42,33 @@ If the current rules allow the attempt:
 4. Keep the compatibility label unrated until the game reaches a stable,
    playable session. Note graphics, input, crashes, and later updates.
 
-### HoYoverse games — YAAGL route
+### YAAGL game launchers
 
-Champagne now lists Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, and
-Petit Planet in Discover. **Get YAAGL** opens the appropriate upstream release;
-**Open in YAAGL** opens the matching macOS app when installed. Champagne also
-adds detected YAAGL apps to the library. Detection uses YAAGL's actual global
-app bundle names and identifiers. YAAGL has its own Wine and graphics
-components; Champagne does not install or manage them. The YAAGL project says
-to use it at your own risk, so do not treat these routes as Champagne
-compatibility ratings.
+Champagne lists Genshin Impact, Honkai: Star Rail, Honkai Impact 3rd (global),
+Zenless Zone Zero, Snowbreak: Containment Zone (global), and Petit Planet.
+**Get YAAGL** opens its upstream releases; **Open in YAAGL** opens the matching
+macOS app when installed. Champagne also adds detected YAAGL apps to the
+library using their published bundle names and identifiers. YAAGL has its own
+Wine and graphics components; Champagne does not install or manage them.
 
-Petit Planet is listed by YAAGL only in pre-release `0.4.1-alpha2`. YAAGL warns
-that rendering may be incomplete and recommends ARM Wine 11.22 with its Steam
-patch. Keep it unrated until its server is available and a real session has
-been checked.
+YAAGL's current README compatibility list covers Genshin, Star Rail, and
+Zenless Zone Zero. Its release workflow also builds global Honkai Impact 3rd
+and Snowbreak launchers, but those games are not in the README's compatibility
+list. Champagne leaves all YAAGL routes unrated; treat those two as especially
+unverified, not as confirmed supported games.
 
-For each game, confirm its card opens the right YAAGL build, then separately
-record whether that build installs or detects the game, updates it, signs in,
-and reaches a stable session. YAAGL's release notes recommend macOS Sequoia or
-later for its current DXMT-based builds.
+The Snowbreak route opens YAAGL's `0.4.1-alpha2` pre-release because that is
+the release that packages its global launcher. Petit Planet uses the same
+pre-release and has an explicit rendering warning from YAAGL.
+
+YAAGL warns that Petit Planet rendering may be incomplete and recommends ARM
+Wine 11.22 with its Steam patch. Keep it unrated until its server is available
+and a real session has been checked.
+
+For each game, confirm its card opens the YAAGL release page, then separately
+record whether the matching build installs or detects the game, updates it,
+signs in, and reaches a stable session. YAAGL's release notes recommend macOS
+Sequoia or later for its current DXMT-based builds.
 
 ### ANANTA — global release 15 January 2027
 
