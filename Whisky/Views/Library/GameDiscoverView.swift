@@ -31,12 +31,8 @@ struct GameDiscoverView: View {
     @State private var installing = false
     @AppStorage("champagne.pendingSteamAppID") private var legacyPendingAppID = 0
     @AppStorage("champagne.pendingSteamAppIDs") private var pendingIDsText = ""
-    @AppStorage("champagne.steamAccountName") private var steamAccountName = ""
     @State private var installProgress: [Int: SteamLibrary.InstallProgress] = [:]
     @State private var installedSteamIDs: Set<Int> = []
-    @StateObject private var steamCMDSession = SteamCMDDownloadSession.shared
-    @State private var accountPrompt: SteamAccountPrompt?
-    @State private var authenticationPrompt: SteamCMDAuthenticationPrompt?
     @State private var publisherPrompt: PublisherInstallerPrompt?
 
     private var pendingAppIDs: [Int] {
@@ -50,8 +46,9 @@ struct GameDiscoverView: View {
     private static let catalog: [GameCatalogEntry] = {
         let priorityGames = GameCatalogSeed.priorityTargets
         let priorityIDs = Set(priorityGames.map(\.id))
+        let excludedIDs = priorityIDs.union(["cyberpunk-2077"])
         var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults())
-            .filter { !priorityIDs.contains($0.id) }
+            .filter { !excludedIDs.contains($0.id) }
             .map { game in
                 guard game.id == "warframe" else { return game }
                 return GameCatalogEntry(
@@ -82,11 +79,12 @@ struct GameDiscoverView: View {
     }
 
     var body: some View {
+        let games = visibleGames
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
 
-                if visibleGames.isEmpty {
+                if games.isEmpty {
                     ContentUnavailableView(
                         "discover.empty.title",
                         systemImage: "magnifyingglass",
@@ -98,7 +96,7 @@ struct GameDiscoverView: View {
                         columns: [GridItem(.adaptive(minimum: 230, maximum: 360), spacing: 16)],
                         spacing: 16
                     ) {
-                        ForEach(visibleGames) { game in
+                        ForEach(games) { game in
                             gameCard(game)
                         }
                     }
@@ -110,14 +108,14 @@ struct GameDiscoverView: View {
         .searchable(text: $searchText, prompt: Text("discover.search"))
         .accessibilityIdentifier("gameDiscoverView")
         .task(id: bottleVM.bottles.filter(\.isAvailable).map(\.url)) {
+            let urls = bottleVM.bottles.filter(\.isAvailable).map(\.url)
             while !Task.isCancelled {
-                let urls = bottleVM.bottles.filter(\.isAvailable).map(\.url)
-                let installed = await Task.detached {
+                let installed = await Task.detached(priority: .utility) {
                     Set(urls.flatMap { SteamLibrary.enumerate(bottleURL: $0).map(\.appId) })
                 }.value
                 guard !Task.isCancelled else { return }
-                installedSteamIDs = installed
-                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                if installedSteamIDs != installed { installedSteamIDs = installed }
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
             }
         }
         .onAppear {
@@ -125,80 +123,39 @@ struct GameDiscoverView: View {
                 rememberPending(legacyPendingAppID)
                 legacyPendingAppID = 0
             }
-            if steamCMDSession.didComplete {
-                bottleVM.steamSetupStatus = "Downloaded in Champagne. Steam may ask you to sign in the first time you play."
-            }
         }
         .task(id: pendingIDsText) {
             let ids = pendingAppIDs
             installProgress = [:]
             while !ids.isEmpty && !Task.isCancelled {
                 if let url = bottleVM.managedSteamBottleURL {
-                    let progress = await Task.detached {
+                    let progress = await Task.detached(priority: .utility) {
                         Dictionary(uniqueKeysWithValues: ids.compactMap { id in
                             SteamLibrary.installProgress(appID: id, bottleURL: url).map { (id, $0) }
                         })
                     }.value
                     guard !Task.isCancelled, pendingAppIDs == ids else { return }
-                    installProgress = progress
+                    if installProgress != progress { installProgress = progress }
                     if ids.allSatisfy({ progress[$0]?.installed == true }) && bottleVM.steamSetupToken == nil {
                         bottleVM.steamSetupStatus = nil
                     }
                 } else {
-                    installProgress = [:]
+                    if !installProgress.isEmpty { installProgress = [:] }
                 }
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
             }
         }
         .alert("Steam setup", isPresented: Binding(
-            get: { bottleVM.steamSetupError != nil || steamCMDSession.errorMessage != nil },
+            get: { bottleVM.steamSetupError != nil },
             set: {
-                if !$0 {
-                    bottleVM.steamSetupError = nil
-                    steamCMDSession.dismissError()
-                }
+                if !$0 { bottleVM.steamSetupError = nil }
             }
         )) {
             Button("OK", role: .cancel) {
                 bottleVM.steamSetupError = nil
-                steamCMDSession.dismissError()
             }
         } message: {
-            Text(bottleVM.steamSetupError ?? steamCMDSession.errorMessage ?? "")
-        }
-        .onChange(of: steamCMDSession.authenticationPrompt) { _, prompt in
-            authenticationPrompt = prompt
-        }
-        .onChange(of: steamCMDSession.didComplete) { _, didComplete in
-            guard didComplete else { return }
-            bottleVM.steamSetupStatus = "Downloaded in Champagne. Steam may ask you to sign in the first time you play."
-        }
-        .onChange(of: steamCMDSession.errorMessage) { _, message in
-            if message != nil { bottleVM.steamSetupStatus = nil }
-        }
-        .sheet(item: $accountPrompt) { prompt in
-            SteamAccountNameSheet(initialValue: steamAccountName) { accountName in
-                steamAccountName = accountName
-                accountPrompt = nil
-                Task { await installSteamGame(prompt.appID, title: prompt.title, accountName: accountName) }
-            }
-        }
-        .sheet(item: $authenticationPrompt) { prompt in
-            SteamCMDAuthenticationSheet(
-                prompt: prompt,
-                submit: { response in
-                    do {
-                        try steamCMDSession.submitAuthenticationResponse(response)
-                        authenticationPrompt = nil
-                    } catch {
-                        bottleVM.steamSetupError = error.localizedDescription
-                    }
-                },
-                cancel: {
-                    steamCMDSession.cancel()
-                    authenticationPrompt = nil
-                }
-            )
+            Text(bottleVM.steamSetupError ?? "")
         }
         .sheet(item: $publisherPrompt) { prompt in
             PublisherInstallBrowser(gameTitle: prompt.title, pageURL: prompt.pageURL) { installerURL in
@@ -215,44 +172,21 @@ struct GameDiscoverView: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            let directStatus = steamCMDSession.didComplete
-                ? "Downloaded in Champagne. Steam may ask you to sign in the first time you play."
-                : steamCMDSession.status
-            if let status = directStatus ?? bottleVM.steamSetupStatus {
+            if let status = bottleVM.steamSetupStatus {
                 HStack {
-                    if bottleVM.steamSetupToken != nil || steamCMDSession.isRunning {
+                    if bottleVM.steamSetupToken != nil {
                         ProgressView().controlSize(.small)
                     }
                     Text(status).foregroundStyle(.secondary)
-                    if steamCMDSession.canCancel {
-                        Button("Cancel download") { steamCMDSession.cancel() }
-                            .buttonStyle(.link)
-                    }
                 }
-            }
-            if !steamAccountName.isEmpty {
-                Button("Use another Steam account") { steamAccountName = "" }
-                    .buttonStyle(.link)
-                    .disabled(bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)
             }
             ForEach(pendingAppIDs, id: \.self) { appID in
                 let title = Self.catalog.first { game in
                     game.installSources.contains(.steam(appID: appID))
                 }?.title ?? String(appID)
-                if steamCMDSession.appID == appID, steamCMDSession.isRunning,
-                   let progress = steamCMDSession.progress, progress.totalBytes > 0 {
-                    VStack(alignment: .leading) {
-                        Text("\(title): Downloading in Champagne")
-                        ProgressView(value: Double(progress.downloadedBytes), total: Double(progress.totalBytes))
-                        Text("\(ByteCountFormatter.string(fromByteCount: Int64(clamping: progress.downloadedBytes), countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: Int64(clamping: progress.totalBytes), countStyle: .file))")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                } else if steamCMDSession.appID == appID, steamCMDSession.isRunning {
-                    Text("\(title): Preparing a direct Steam download in Champagne…")
-                        .foregroundStyle(.secondary)
-                } else if let progress = installProgress[appID],
-                          let downloaded = progress.downloadedBytes,
-                          let total = progress.totalBytes, total > 0, downloaded < total {
+                if let progress = installProgress[appID],
+                   let downloaded = progress.downloadedBytes,
+                   let total = progress.totalBytes, total > 0, downloaded < total {
                     VStack(alignment: .leading) {
                         Text("\(title): Steam download")
                         ProgressView(value: Double(downloaded), total: Double(total))
@@ -263,19 +197,14 @@ struct GameDiscoverView: View {
                     Text("\(title) is installed. Find it in your library.")
                         .foregroundStyle(.secondary)
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(title): ready to download through Champagne after Steam checks the account.")
-                        Text("If Steam cannot confirm access, Champagne will stop before adding the game to your library.")
-                    }
-                    .foregroundStyle(.secondary)
+                    Text("\(title): Sign in and follow the install prompt in Steam to check access and download the game.")
+                        .foregroundStyle(.secondary)
                 }
-                if steamCMDSession.appID != appID || !steamCMDSession.isRunning {
-                    Button("Dismiss status") {
-                        pendingIDsText = SteamInstallRequests.removing(appID, from: pendingIDsText)
-                    }
-                    .buttonStyle(.link)
-                    .help("This hides the status without removing downloaded game files.")
+                Button("Dismiss status") {
+                    pendingIDsText = SteamInstallRequests.removing(appID, from: pendingIDsText)
                 }
+                .buttonStyle(.link)
+                .help("This hides the status without removing downloaded game files.")
             }
         }
         .frame(maxWidth: 760, alignment: .leading)
@@ -431,16 +360,12 @@ struct GameDiscoverView: View {
                 .buttonStyle(.borderedProminent)
             } else {
                 Button {
-                    if steamAccountName.isEmpty {
-                        accountPrompt = SteamAccountPrompt(appID: appID, title: title)
-                    } else {
-                        Task { await installSteamGame(appID, title: title, accountName: steamAccountName) }
-                    }
+                    Task { await installSteamGame(appID, title: title) }
                 } label: {
                     Label("discover.installViaSteam", systemImage: "arrow.down.circle")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)
+                .disabled(bottleVM.steamSetupToken != nil)
             }
         case let .publisherDownloadPage(url):
             Button {
@@ -449,7 +374,7 @@ struct GameDiscoverView: View {
                 Label("discover.installFromPublisher", systemImage: "arrow.down.circle")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(installing || bottleVM.steamSetupToken != nil || steamCMDSession.isRunning)
+            .disabled(installing || bottleVM.steamSetupToken != nil)
         case .warZag:
             Button {
                 if let appURL = WarZagIntegration.installedAppURL {
@@ -471,8 +396,8 @@ struct GameDiscoverView: View {
     }
 
     @MainActor
-    private func installSteamGame(_ appID: Int, title: String, accountName: String) async {
-        guard !installing, bottleVM.steamSetupToken == nil, !steamCMDSession.isRunning else { return }
+    private func installSteamGame(_ appID: Int, title: String) async {
+        guard !installing, bottleVM.steamSetupToken == nil else { return }
         let token = UUID()
         installing = true
         bottleVM.latestSteamRequest = token
@@ -533,21 +458,23 @@ struct GameDiscoverView: View {
                 }
                 setupMarker.complete()
             }
-            guard SteamLibrary.detectInstall(bottleURL: bottle.url) != nil else {
+            guard let steamRoot = SteamLibrary.detectInstall(bottleURL: bottle.url) else {
                 throw NSError(domain: "ChampagneSteamSetup", code: 4, userInfo: [
                     NSLocalizedDescriptionKey: "Steam could not be found. Please try setup again."
                 ])
             }
             rememberPending(appID)
-            bottleVM.steamSetupStatus = "Starting the direct Champagne download…"
-            try await steamCMDSession.start(
-                appID: appID, title: title, accountName: accountName, bottleURL: bottle.url
+            bottleVM.steamSetupStatus = "Opening Steam for \(title)…"
+            let steamExe = steamRoot.appending(path: "steam.exe")
+            let steamInstallURL = "steam://install/\(appID)"
+            _ = try await Wine.runProgram(
+                at: steamExe, args: [steamInstallURL], bottle: bottle
             )
+            bottleVM.steamSetupStatus = "Steam is open. Sign in there and follow its install prompt for \(title)."
         } catch {
             // A later request may already be in progress after this launch
             // started. Do not overwrite its status with an older result.
             if bottleVM.latestSteamRequest == token {
-                steamCMDSession.clearFailedStart()
                 bottleVM.steamSetupStatus = nil
                 bottleVM.steamSetupError = error.localizedDescription
             }
@@ -591,7 +518,7 @@ struct GameDiscoverView: View {
 
     @MainActor
     private func installPublisherInstaller(_ installerURL: URL, title: String) async throws -> String {
-        guard !installing, bottleVM.steamSetupToken == nil, !steamCMDSession.isRunning else {
+        guard !installing, bottleVM.steamSetupToken == nil else {
             throw NSError(domain: "ChampagnePublisherInstall", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Another game installation is already in progress. Wait for it to finish, then try again."
             ])
@@ -691,98 +618,4 @@ private struct PublisherInstallerPrompt: Identifiable {
     let title: String
     let pageURL: URL
     var id: String { title + pageURL.absoluteString }
-}
-
-private struct SteamAccountPrompt: Identifiable {
-    let appID: Int
-    let title: String
-    var id: Int { appID }
-}
-
-private struct SteamAccountNameSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var accountName: String
-    let onContinue: (String) -> Void
-
-    init(initialValue: String, onContinue: @escaping (String) -> Void) {
-        _accountName = State(initialValue: initialValue)
-        self.onContinue = onContinue
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Sign in to Steam")
-                .font(.title2.bold())
-            Text("Sign in to Steam so Champagne can check access and download the Windows game files. Your password and verification code are requested securely if Steam needs them.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            TextField("Steam account name", text: $accountName)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit(continueIfValid)
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
-                Button("Continue", action: continueIfValid)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(accountName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .padding(24)
-        .frame(width: 460)
-    }
-
-    private func continueIfValid() {
-        let value = accountName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return }
-        onContinue(value)
-    }
-}
-
-private struct SteamCMDAuthenticationSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var response = ""
-    let prompt: SteamCMDAuthenticationPrompt
-    let submit: (String) -> Void
-    let cancel: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(prompt == .password ? "Steam password" : "Steam verification code")
-                .font(.title2.bold())
-            Text(prompt == .password
-                 ? "Champagne sends your password to Steam to complete sign-in and does not save it."
-                 : "Enter the email or authenticator code Steam requested. Champagne does not save the code.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Group {
-                if prompt == .password {
-                    SecureField("Password", text: $response)
-                } else {
-                    TextField("Verification code", text: $response)
-                }
-            }
-            .textFieldStyle(.roundedBorder)
-            .onSubmit(submitResponse)
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) {
-                    cancel()
-                    dismiss()
-                }
-                Button("Continue", action: submitResponse)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(response.isEmpty)
-            }
-        }
-        .padding(24)
-        .frame(width: 460)
-        .interactiveDismissDisabled()
-    }
-
-    private func submitResponse() {
-        guard !response.isEmpty else { return }
-        submit(response)
-        response = ""
-        dismiss()
-    }
 }

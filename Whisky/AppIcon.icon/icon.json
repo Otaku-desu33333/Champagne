@@ -6,8 +6,8 @@
         {
           "fill": "none",
           "glass": false,
-          "image-name": "bg.png",
-          "name": "01 Champagne background",
+          "image-name": "champagne-mark.png",
+          "name": "01 C and bubbles",
           "opacity-specializations": [
             { "value": 1 }
           ]
@@ -15,8 +15,8 @@
         {
           "fill": "none",
           "glass": false,
-          "image-name": "champagne-mark.svg",
-          "name": "02 C and bubbles",
+          "image-name": "bg.png",
+          "name": "02 Champagne background",
           "opacity-specializations": [
             { "value": 1 }
           ]

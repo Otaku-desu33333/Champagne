@@ -41,7 +41,7 @@ enum LibrarySort: String, CaseIterable, Identifiable {
 /// A library entry plus what the grid needs to draw it. `bottleName` and
 /// `lastPlayed` are presentation, which is why they live here rather than in
 /// ``LibraryEntry``.
-struct LibraryRow: Identifiable {
+struct LibraryRow: Identifiable, Equatable {
     let item: LibraryEntry
     let bottleName: String?
     let lastPlayed: Date?
@@ -77,6 +77,7 @@ final class LibraryModel: ObservableObject {
     }
 
     private var orchestrators: [URL: SteamClientOrchestrator] = [:]
+    private var trackedSteamGameIDs: [URL: Set<Int>] = [:]
     private var cancellables: Set<AnyCancellable> = []
 
     // MARK: - State
@@ -122,14 +123,32 @@ final class LibraryModel: ObservableObject {
             // Steam is the part that walks the filesystem, so only that goes
             // off the main actor, and it needs nothing but the bottle URL.
             let pinned = PinnedLibrarySource.items(inBottleAt: url, settings: bottle.settings)
-            let steam = await Task.detached { SteamLibrarySource.entries(inBottleAt: url) }.value
+            let (steam, programLastPlayed) = await Task.detached(priority: .utility) {
+                let steamEntries = SteamLibrarySource.entries(inBottleAt: url)
+                    .filter { item in
+                        guard case let .steam(appID) = item.launch else { return true }
+                        return appID != 1_091_500 // Cyberpunk 2077 has a native Mac release.
+                    }
+                var lastPlayed: [String: Date] = [:]
+                for item in pinned {
+                    guard case let .program(programURL) = item.launch,
+                          let date = RunLogStore.load(
+                              for: programURL.lastPathComponent, in: url
+                          ).entries.map(\.startTime).max()
+                    else { continue }
+                    lastPlayed[item.id] = date
+                }
+                return (steamEntries, lastPlayed)
+            }.value
 
             for item in LibraryCatalogue.merge([pinned, steam]) {
                 built.append(
                     LibraryRow(
                         item: item,
                         bottleName: showBottleName ? bottle.settings.name : nil,
-                        lastPlayed: lastPlayed(for: item, routed: routed)
+                        lastPlayed: lastPlayed(
+                            for: item, routed: routed, programLastPlayed: programLastPlayed
+                        )
                     )
                 )
             }
@@ -144,17 +163,17 @@ final class LibraryModel: ObservableObject {
         // A newer reload may have replaced this task while the filesystem scan
         // was running. Don't let an older snapshot overwrite the newer one.
         guard !Task.isCancelled else { return }
-        rows = sorted(built)
+        let updatedRows = sorted(built)
+        if rows != updatedRows { rows = updatedRows }
     }
 
     /// When an entry was last started in Whisky.
     private func lastPlayed(
-        for item: LibraryEntry, routed: [Int: Date]
+        for item: LibraryEntry, routed: [Int: Date], programLastPlayed: [String: Date]
     ) -> Date? {
         switch item.launch {
-        case let .program(url):
-            guard let bottleURL = item.bottleURL else { return nil }
-            return RunLogStore.load(for: url.lastPathComponent, in: bottleURL).entries.map(\.startTime).max()
+        case .program:
+            return programLastPlayed[item.id]
         case let .steam(appID):
             return routed[appID]
         case .nativeApp:
@@ -301,7 +320,13 @@ extension LibraryModel {
     /// Starts (or restarts) running-state polling for a bottle's Steam games.
     private func trackSteam(in bottle: Bottle) {
         let games = SteamLibrary.enumerate(bottleURL: bottle.url)
-        guard !games.isEmpty else { return }
+        guard !games.isEmpty else {
+            trackedSteamGameIDs.removeValue(forKey: bottle.url)
+            return
+        }
+        let appIDs = Set(games.map(\.appId))
+        guard trackedSteamGameIDs[bottle.url] != appIDs else { return }
+        trackedSteamGameIDs[bottle.url] = appIDs
         orchestrator(for: bottle).startTracking(games: games)
     }
 
@@ -310,6 +335,7 @@ extension LibraryModel {
         for orchestrator in orchestrators.values {
             orchestrator.stop()
         }
+        trackedSteamGameIDs.removeAll()
     }
 }
 
