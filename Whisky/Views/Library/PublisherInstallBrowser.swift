@@ -27,14 +27,13 @@ struct PublisherInstallBrowser: View {
 
     let gameTitle: String
     let pageURL: URL
-    let install: (URL) async throws -> String
+    let startInstall: (URL) -> Void
 
     @State private var downloadedInstallerURL: URL?
     @State private var statusMessage: String?
     @State private var errorMessage: String?
     @State private var isDownloading = false
     @State private var isInstalling = false
-    @State private var installComplete = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,23 +53,29 @@ struct PublisherInstallBrowser: View {
 
             Divider()
 
-            PublisherWebView(
-                pageURL: pageURL,
-                onDownloadStarted: {
-                    isDownloading = true
-                    statusMessage = "Downloading the publisher's installer…"
-                },
-                onDownloadFinished: { url in
-                    isDownloading = false
-                    downloadedInstallerURL = url
-                    statusMessage = "Installer downloaded: \(url.lastPathComponent)"
-                },
-                onDownloadFailed: { message in
-                    isDownloading = false
-                    statusMessage = nil
-                    errorMessage = message
-                }
-            )
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                PublisherWebView(
+                    pageURL: pageURL,
+                    onDownloadStarted: {
+                        isDownloading = true
+                        statusMessage = "Downloading the publisher's installer…"
+                    },
+                    onDownloadFinished: { url in
+                        isDownloading = false
+                        downloadedInstallerURL = url
+                        statusMessage = "Installer downloaded: \(url.lastPathComponent)"
+                    },
+                    onDownloadFailed: { message in
+                        isDownloading = false
+                        statusMessage = nil
+                        errorMessage = message
+                    }
+                )
+                .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Spacer(minLength: 0)
+            }
 
             Divider()
 
@@ -86,11 +91,14 @@ struct PublisherInstallBrowser: View {
                                 .lineLimit(1)
                         }
                         Spacer()
-                        Button(isInstalling ? "Installing…" : "Install in Champagne") {
-                            Task { await installDownloadedInstaller() }
+                        Button("Install in Champagne") {
+                            guard !isInstalling else { return }
+                            isInstalling = true
+                            startInstall(downloadedInstallerURL)
+                            dismiss()
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(isInstalling || installComplete)
+                        .disabled(isInstalling)
                     }
                 } else if isDownloading {
                     HStack(spacing: 8) {
@@ -115,7 +123,10 @@ struct PublisherInstallBrowser: View {
             }
             .padding(14)
         }
-        .frame(minWidth: 760, minHeight: 560)
+        .frame(
+            minWidth: 560, idealWidth: 660, maxWidth: 760,
+            minHeight: 700, idealHeight: 920, maxHeight: 1080
+        )
         .interactiveDismissDisabled(isInstalling)
         .alert("Publisher installation", isPresented: Binding(
             get: { errorMessage != nil },
@@ -126,26 +137,9 @@ struct PublisherInstallBrowser: View {
             Text(errorMessage ?? "")
         }
         .onDisappear {
-            if let downloadedInstallerURL {
+            if !isInstalling, let downloadedInstallerURL {
                 try? FileManager.default.removeItem(at: downloadedInstallerURL)
             }
-        }
-    }
-
-    @MainActor
-    private func installDownloadedInstaller() async {
-        guard let downloadedInstallerURL, !isInstalling else { return }
-        isInstalling = true
-        statusMessage = "Preparing the game environment and running the installer…"
-        defer { isInstalling = false }
-
-        do {
-            statusMessage = try await install(downloadedInstallerURL)
-            installComplete = true
-            try? FileManager.default.removeItem(at: downloadedInstallerURL)
-            self.downloadedInstallerURL = nil
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 }
@@ -165,7 +159,9 @@ private struct PublisherWebView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let webView = WKWebView(frame: .zero)
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.load(URLRequest(url: pageURL))

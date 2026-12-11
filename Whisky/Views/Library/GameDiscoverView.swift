@@ -29,6 +29,8 @@ struct GameDiscoverView: View {
     var showLibrary: () -> Void
     @State private var searchText = ""
     @State private var installing = false
+    @State private var publisherInstallStatus: String?
+    @State private var publisherInstallFailed = false
     @AppStorage("champagne.pendingSteamAppID") private var legacyPendingAppID = 0
     @AppStorage("champagne.pendingSteamAppIDs") private var pendingIDsText = ""
     @State private var installProgress: [Int: SteamLibrary.InstallProgress] = [:]
@@ -159,7 +161,7 @@ struct GameDiscoverView: View {
         }
         .sheet(item: $publisherPrompt) { prompt in
             PublisherInstallBrowser(gameTitle: prompt.title, pageURL: prompt.pageURL) { installerURL in
-                try await installPublisherInstaller(installerURL, title: prompt.title)
+                startPublisherInstaller(installerURL, title: prompt.title)
             }
         }
     }
@@ -178,6 +180,22 @@ struct GameDiscoverView: View {
                         ProgressView().controlSize(.small)
                     }
                     Text(status).foregroundStyle(.secondary)
+                }
+            }
+            if let publisherInstallStatus {
+                HStack(alignment: .top, spacing: 8) {
+                    if installing {
+                        ProgressView().controlSize(.small)
+                    } else if publisherInstallFailed {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                    } else {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    }
+                    Text(publisherInstallStatus)
+                        .foregroundStyle(publisherInstallFailed ? .red : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             ForEach(pendingAppIDs, id: \.self) { appID in
@@ -517,15 +535,33 @@ struct GameDiscoverView: View {
     }
 
     @MainActor
-    private func installPublisherInstaller(_ installerURL: URL, title: String) async throws -> String {
+    private func startPublisherInstaller(_ installerURL: URL, title: String) {
+        publisherPrompt = nil
         guard !installing, bottleVM.steamSetupToken == nil else {
-            throw NSError(domain: "ChampagnePublisherInstall", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Another game installation is already in progress. Wait for it to finish, then try again."
-            ])
+            publisherInstallFailed = true
+            publisherInstallStatus = "Another game installation is already in progress. "
+                + "Wait for it to finish, then try again."
+            try? FileManager.default.removeItem(at: installerURL)
+            return
         }
         installing = true
-        defer { installing = false }
+        publisherInstallFailed = false
+        publisherInstallStatus = "Preparing \(title)… Follow the installer window to finish."
 
+        Task {
+            defer { installing = false }
+            do {
+                publisherInstallStatus = try await installPublisherInstaller(installerURL, title: title)
+            } catch {
+                publisherInstallFailed = true
+                publisherInstallStatus = "Couldn’t install \(title): \(error.localizedDescription)"
+            }
+            try? FileManager.default.removeItem(at: installerURL)
+        }
+    }
+
+    @MainActor
+    private func installPublisherInstaller(_ installerURL: URL, title: String) async throws -> String {
         let fileExtension = installerURL.pathExtension.lowercased()
         let handle = try FileHandle(forReadingFrom: installerURL)
         let signature = try handle.read(upToCount: 8) ?? Data()
