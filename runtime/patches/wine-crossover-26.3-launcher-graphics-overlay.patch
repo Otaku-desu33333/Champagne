@@ -1,0 +1,48 @@
+--- a/dlls/ntdll/unix/loader.c
++++ b/dlls/ntdll/unix/loader.c
+@@ -382,6 +382,37 @@
+     dll_paths = new_dll_paths;
+     if (path_len > dll_path_maxlen)
+         dll_path_maxlen = path_len;
++}
++
++/* Keep the stock graphics builtins for launchers that start a game using
++ * a different graphics backend. Each Windows child selects its own overlay.
++ */
++static void prepend_launcher_graphics_path( const char *image )
++{
++    const char *list = getenv( "CHAMPAGNE_WINE_LAUNCHER_GRAPHICS_APPS" );
++    const char *base, *end;
++    char *overlay;
++    size_t len;
++
++    if (!list || !*list || !image || !dll_dir) return;
++    base = image + strlen(image);
++    while (base > image && base[-1] != '/' && base[-1] != '\\') --base;
++    len = strlen(base);
++    if (!len) return;
++
++    while (*list)
++    {
++        end = list + strcspn( list, ";" );
++        if ((size_t)(end - list) == len && !strncasecmp( list, base, len ))
++        {
++            overlay = build_path( dll_dir, "launcher-graphics" );
++            if (!access( overlay, R_OK | X_OK )) prepend_dll_path( overlay );
++            else free( overlay );
++            return;
++        }
++        if (!*end) break;
++        list = end + 1;
++    }
+ }
+ 
+ static void set_dll_path(void)
+@@ -2618,6 +2649,7 @@
+     init_paths();
+     if (!getenv( "WINELOADERNOEXEC" ) || argc <= 1) check_command_line( argc, argv );
+     unsetenv( "WINELOADERNOEXEC" );
++    if (argc > 1) prepend_launcher_graphics_path( argv[1] );
+ 
+ #ifdef RLIMIT_NOFILE
+     set_max_limit( RLIMIT_NOFILE );
