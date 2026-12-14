@@ -128,6 +128,12 @@ If the current rules allow the attempt:
   still showed null writes in the same client DLL. After more than 45 minutes
   the user confirmed that neither the title screen nor the launcher was
   visible. The game was still using CPU, so the trial was stopped as a hang.
+- A standalone Win32 window and display query passed on the matching Wine
+  build. Its builtin renderer failed device creation at Direct3D 11 feature
+  level 11_0 and Direct3D 12 feature level 12_0. Adding Champagne's DXVK
+  component made the Direct3D 11 feature level 11_0 check pass. The next
+  trial uses that renderer and a Direct3D 11 preference in the disposable
+  game copy, through the official launcher.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
