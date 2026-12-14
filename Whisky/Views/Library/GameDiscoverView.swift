@@ -638,6 +638,10 @@ struct GameDiscoverView: View {
     private func managedGameBottle(
         preparingStatus: String? = "Preparing your game environment…"
     ) async throws -> Bottle {
+        if bottleVM.bottles.isEmpty {
+            bottleVM.loadBottles()
+        }
+
         var savedURL = bottleVM.managedSteamBottleURL
         if let saved = savedURL, bottleVM.bottlesList.canDiscardUncreatedReservation(saved) {
             // A restart may have happened before creation made the directory.
@@ -647,8 +651,25 @@ struct GameDiscoverView: View {
         }
 
         var bottle = savedURL.flatMap { saved in
-            bottleVM.bottles.first { $0.url.standardizedFileURL == saved.standardizedFileURL && $0.isAvailable }
+            let savedPath = Self.canonicalBottlePath(saved)
+            return bottleVM.bottles.first {
+                Self.canonicalBottlePath($0.url) == savedPath && $0.isAvailable
+            }
         }
+
+        // Recover the single managed prefix if an older build persisted its URL
+        // in a different form. Never guess when multiple Champagne Games bottles
+        // are registered.
+        if bottle == nil {
+            let managedBottles = bottleVM.bottles.filter {
+                $0.settings.name == "Champagne Games" && $0.isAvailable
+            }
+            if managedBottles.count == 1, let recoveredBottle = managedBottles.first {
+                bottle = recoveredBottle
+                bottleVM.rememberManagedSteamBottle(recoveredBottle.url)
+            }
+        }
+
         if savedURL != nil && bottle == nil {
             throw NSError(domain: "ChampagneGameInstall", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Your Champagne game environment could not be found. Restore or re-import it before installing another game."
@@ -666,6 +687,18 @@ struct GameDiscoverView: View {
             ])
         }
         return bottle
+    }
+
+    private static func canonicalBottlePath(_ url: URL) -> String {
+        let expandedPath = (url.path(percentEncoded: false) as NSString).expandingTildeInPath
+        var path = URL(fileURLWithPath: expandedPath)
+            .standardizedFileURL
+            .resolvingSymlinksInPath()
+            .path(percentEncoded: false)
+        if path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
+        }
+        return path
     }
 
     @MainActor
