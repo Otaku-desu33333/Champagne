@@ -146,6 +146,15 @@ If the current rules allow the attempt:
   of enumeration. The follow-up diagnostic samples the status, input index,
   and number of entries returned by the existing implementation. It does
   not change the return values or log object names and handles.
+- The sampled game run showed a 1,024-byte single-entry query returning
+  success while repeatedly restarting at index zero. The restart argument's
+  low byte was zero, with nonzero upper bits. Disassembly confirmed that
+  the native Wine build tested the whole 32-bit register. The
+  [BOOLEAN ABI patch](../runtime/patches/wine-crossover-26.3-directory-query-boolean-abi.patch)
+  forces byte loads for both flags. The standalone
+  [ABI probe](../scripts/wine-object-directory-abi-probe.c) reproduced the
+  cursor reset before the change and passed after it. The publisher launcher
+  was opened on the verified patched runtime for an in-game comparison.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
