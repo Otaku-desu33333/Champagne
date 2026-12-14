@@ -56,24 +56,11 @@ struct GameDiscoverView: View {
         let priorityGames = GameCatalogSeed.priorityTargets
         let featuredGames = specialLauncherGames + priorityGames
         let priorityIDs = Set(featuredGames.map(\.id))
-        let excludedIDs = priorityIDs.union(["cyberpunk-2077"])
+        let excludedIDs = priorityIDs.union(GameCatalogSeed.steamFirstTargets.map(\.id)).union(["cyberpunk-2077"])
         var games = GameCatalogSeed.compatibleSteamGames(from: GameDBLoader.loadDefaults())
             .filter { !excludedIDs.contains($0.id) }
-            .map { game in
-                guard game.id == "warframe" else { return game }
-                return GameCatalogEntry(
-                    id: game.id,
-                    title: game.title,
-                    subtitle: game.subtitle,
-                    aliases: game.aliases,
-                    compatibilityRating: game.compatibilityRating,
-                    compatibilityIssue: game.compatibilityIssue,
-                    compatibilityProfileID: game.compatibilityProfileID,
-                    installSources: [.warZag] + game.installSources
-                )
-            }
         games.append(GameCatalogSeed.publisherInstallSmokeTest)
-        games.append(contentsOf: GameCatalogSeed.detroitSteamTargets)
+        games.append(contentsOf: GameCatalogSeed.steamFirstTargets)
         let supplementalGames = games.sorted {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
         }

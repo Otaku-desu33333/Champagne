@@ -1,12 +1,10 @@
 # Launcher support and validation plan
 
-## Development order
+## Install source priority
 
-1. Silver Palace's standalone launcher.
-2. YAAGL titles.
-3. Warframe through WarZag.
-4. Audit remaining catalog entries for other launcher exceptions.
-5. Steam acquisition and Steam-based titles.
+Use Steam when a game is released there, including free games. Use the
+official publisher launcher for other titles where viable. Use a compatible
+third-party launcher for titles without a viable official route.
 
 Installing a launcher is not evidence that its games work. Keep each game's
 download, update, sign-in, first launch, and stable play session as separate
@@ -59,8 +57,8 @@ compatibility claims:
   Vanguard are already marked unsupported. Turtle WoW is a community/private
   server without a publisher or Steam route; handle it as a separate exception.
 
-ANANTA's PC client is not public yet. Its card now says **Coming soon** inside
-Champagne instead of sending the user to an external publisher page.
+ANANTA's card says **Coming soon**. Use its official Steam listing (4814120)
+when Steam opens installs.
 
 ## Priority release targets
 
@@ -176,14 +174,11 @@ and opens it from the game card. The YAAGL window remains its own app; YAAGL
 owns game sign-in, game download, and updates. Champagne no longer sends the
 user to the release page or asks them to move the app by hand.
 
-Genshin, Star Rail, and Zenless Zone Zero use YAAGL's latest stable wrappers.
-Honkai Impact 3rd (global) and Petit Planet use the pinned `0.4.1-alpha2`
-packages because their current assets are pre-release builds. YAAGL's README
-lists compatibility coverage for Genshin, Star Rail, and Zenless Zone Zero;
-Honkai Impact 3rd is not on that list. Petit Planet has a rendering warning and
-YAAGL recommends ARM Wine 11.22 with its Steam patch. Keep every route unrated
-until its game reaches a stable session. Snowbreak is omitted because the
-current YAAGL release has no Snowbreak package.
+Discover uses Steam for Zenless Zone Zero (4162040), Honkai Impact 3rd
+(1671200), and Warframe (230410). Existing YAAGL and WarZag installations
+remain launchable from the Library. Genshin and Star Rail use YAAGL's latest
+stable wrappers. Petit Planet uses the pinned `0.4.1-alpha2` package and has a
+rendering warning. Keep each route unrated until its game reaches a stable session.
 
 YAAGL recommends macOS Sequoia or later for its current DXMT-based builds.
 Installation, sign-in, game download, update, and stable play session are
@@ -191,11 +186,9 @@ separate checks.
 
 ### ANANTA — global release 15 January 2027
 
-NetEase announced an official PC client and a Steam version. The official PC
-client is not available yet, so Champagne's card currently opens the official
-publisher page instead of offering a Steam install. The Steam app (ID `4814120`)
-is deferred to Phase 2. Once the official client is published, connect its
-installer and validate that route before adding ANANTA's Steam route.
+NetEase announced an official PC client and a Steam version (App ID `4814120`).
+The Discover card shows **Coming soon** until the Steam release is installable.
+Then validate the Steam download, first launch, and a stable play session.
 
 Do not apply a compatibility rating until ANANTA completes a real play session.
 The official site has not published the Windows system requirements yet.
@@ -224,41 +217,12 @@ diagnostics.
 Record the failed step and the visible message. Redact account names and any
 codes from screenshots before sharing them.
 
-## Warframe through WarZag — third priority
+## Optional later test: Warframe through Steam
 
-WarZag remains a separate macOS app with its own game runtime and Digital
-Extremes installer. Champagne's target is to own its package download and
-installation, then open its native UI from the Warframe card. A successful
-WarZag run does **not** test Champagne's Wine runtime or Steam client install flow.
-
-Champagne downloads the official stable `Warzag.dmg`, checks its GitHub-published
-SHA-256 digest, installs the app in `~/Applications/Champagne Launchers/WarZag`,
-and opens it from the Warframe card. Champagne can also list a WarZag app already
-in `/Applications` or `~/Applications`. It does not detect whether Warframe has
-been installed inside WarZag or mirror Warframe's installed/update status. The
-game's sign-in, EULA, download, and updates still happen in WarZag's own window;
-Champagne currently installs the launcher in one click, not Warframe's game data.
-
-WarZag requires Apple silicon, macOS 15 or later, and 80 GB free disk space.
-Its project says the app is not notarized, so macOS may require a one-time
-first-launch approval in **System Settings → Privacy & Security**. Champagne
-does not bypass that OS gate.
-
-1. In Champagne Discover, choose **Install WarZag** on the Warframe card.
-   Confirm Champagne fetches the official DMG and opens the installed app.
-2. If macOS blocks its first launch, follow the system approval prompt, then
-   return to Champagne and choose **Open WarZag**.
-3. In WarZag, accept Digital Extremes' EULA and install Warframe with its
-   supported Steam or Warframe account route.
-4. Record whether WarZag completes setup, signs in, launches the game, and
-   updates it. Keep those results separate from Champagne compatibility notes.
-
-## Optional later test: Warframe through Champagne
-
-Champagne also offers Warframe's Steam source. This remains deferred until the
-priority release targets have been checked. If resumed, record Steam's
-entitlement check, Steam download, library registration, first launch,
-sign-in, and a later update as separate observations.
+New Warframe installs in Discover use Steam. Record Steam's entitlement
+check, download, library registration, first launch, game sign-in, and a
+later update. Users with WarZag already installed can open it from the Library.
+WarZag manages its own sign-in, game files, and updates.
 
 ## Publisher installer flow
 

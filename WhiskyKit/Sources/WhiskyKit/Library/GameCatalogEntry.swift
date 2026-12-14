@@ -229,10 +229,11 @@ public struct GameCatalogEntry: Identifiable, Hashable, Sendable, Codable {
 /// Curated starter entries for priority targets and known compatibility
 /// profiles. This is intentionally not the whole Steam catalog.
 public enum GameCatalogSeed {
-    /// Games with a dedicated YAAGL macOS build. They are listed first because
-    /// their runtime is separate from Champagne's generic Wine environment.
-    public static let specialLauncherTargets = YaaglGame.allCases.map { game in
-        GameCatalogEntry(
+    /// Offer YAAGL for games without a Steam release. Existing YAAGL installs
+    /// can still be opened from the library.
+    public static let specialLauncherTargets = YaaglGame.allCases.compactMap { game -> GameCatalogEntry? in
+        guard !steamFirstTargets.contains(where: { $0.id == game.catalogID }) else { return nil }
+        return GameCatalogEntry(
             id: game.catalogID,
             title: game.title,
             aliases: game.aliases,
@@ -248,8 +249,7 @@ public enum GameCatalogSeed {
             id: "ananta",
             title: "ANANTA",
             aliases: ["Ananta"],
-            compatibilityIssue: "The official PC client is announced but not available yet. "
-                + "Champagne will add the install route when the client is released.",
+            compatibilityIssue: "ANANTA is listed on Steam. Champagne will offer installation there when it is released.",
             installSources: [.comingSoon]
         ),
         GameCatalogEntry(
@@ -268,7 +268,19 @@ public enum GameCatalogSeed {
             + "appId=sdk_launchen_prod&source=KHNpZ21vYnx8KQ&platform=global_prod"
     )!
 
-    public static let detroitSteamTargets = [
+    public static let steamFirstTargets = [
+        GameCatalogEntry(
+            id: YaaglGame.zenlessZoneZero.catalogID,
+            title: YaaglGame.zenlessZoneZero.title,
+            aliases: YaaglGame.zenlessZoneZero.aliases,
+            installSources: [.steam(appID: 4_162_040)]
+        ),
+        GameCatalogEntry(
+            id: YaaglGame.honkaiImpact3rd.catalogID,
+            title: YaaglGame.honkaiImpact3rd.title,
+            aliases: YaaglGame.honkaiImpact3rd.aliases,
+            installSources: [.steam(appID: 1_671_200)]
+        ),
         GameCatalogEntry(
             id: "detroit-become-human",
             title: "Detroit: Become Human",
@@ -291,8 +303,8 @@ public enum GameCatalogSeed {
         title: "SuperTux",
         aliases: ["Tux"],
         installSources: [
-            .publisherDownloadPage(URL(string: "https://www.supertux.org/download")!),
-            .steam(appID: 1_572_920)
+            .steam(appID: 1_572_920),
+            .publisherDownloadPage(URL(string: "https://www.supertux.org/download")!)
         ]
     )
 

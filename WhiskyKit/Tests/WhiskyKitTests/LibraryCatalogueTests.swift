@@ -69,10 +69,16 @@ struct LibraryCatalogueTests {
         let targets = GameCatalogSeed.specialLauncherTargets
 
         #expect(targets.map(\.id) == [
-            "genshin-impact", "honkai-star-rail", "honkai-impact-3rd",
-            "zenless-zone-zero", "petit-planet"
+            "genshin-impact", "honkai-star-rail", "petit-planet"
         ])
-        #expect(targets.map(\.installSources) == YaaglGame.allCases.map { [.yaagl($0)] })
+        #expect(targets.map(\.installSources) == [
+            [.yaagl(.genshinImpact)], [.yaagl(.honkaiStarRail)], [.yaagl(.petitPlanet)]
+        ])
+        let steamSources = Dictionary(uniqueKeysWithValues: GameCatalogSeed.steamFirstTargets.map {
+            ($0.id, $0.installSources)
+        })
+        #expect(steamSources["zenless-zone-zero"] == [.steam(appID: 4_162_040)])
+        #expect(steamSources["honkai-impact-3rd"] == [.steam(appID: 1_671_200)])
         #expect(YaaglGame.allCases.map(\.appBundleNames) == [
             ["Yaagl OS.app"],
             ["Yaagl HSR OS.app"],
@@ -90,7 +96,6 @@ struct LibraryCatalogueTests {
         #expect(targets.allSatisfy { $0.compatibilityRating == nil })
         #expect(YaaglGame.petitPlanet.releasePageURL.absoluteString.contains("0.4.1-alpha2"))
         #expect(targets.last?.compatibilityIssue?.contains("pre-release") == true)
-        #expect(targets[2].compatibilityIssue?.contains("compatibility list does not cover") == true)
 
         let encoded = try JSONEncoder().encode(targets)
         let decoded = try JSONDecoder().decode([GameCatalogEntry].self, from: encoded)
@@ -135,8 +140,8 @@ struct LibraryCatalogueTests {
         #expect(game.compatibilityRating == nil)
         #expect(game.compatibilityProfileID == nil)
         #expect(game.installSources == [
-            .publisherDownloadPage(URL(string: "https://www.supertux.org/download")!),
-            .steam(appID: 1_572_920)
+            .steam(appID: 1_572_920),
+            .publisherDownloadPage(URL(string: "https://www.supertux.org/download")!)
         ])
     }
 
