@@ -153,6 +153,7 @@ final class BottleVM: ObservableObject {
         let inFlight = Dictionary(bottles.filter(\.inFlight).map { ($0.url, $0) }) { first, _ in first }
         bottles = bottlesList.loadBottles().map { inFlight[$0.url] ?? $0 }
         migrateLauncherBackends()
+        LibraryPlaytime.shared.start { [weak self] in self?.bottles ?? [] }
     }
 
     /// Runs the launcher migrations on every bottle, here so WhiskyCmd never rewrites settings.

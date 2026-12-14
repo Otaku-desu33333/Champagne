@@ -352,6 +352,103 @@ extension LibraryModel {
     }
 }
 
+/// Measures time from observed game processes, including games launched from a
+/// publisher launcher or from Steam itself. It outlives the Library view.
+@MainActor
+final class LibraryPlaytime: ObservableObject {
+    static let shared = LibraryPlaytime()
+
+    private static let storageKey = "champagne.libraryPlaytimeSeconds"
+    @Published private var totals: [String: TimeInterval] =
+        UserDefaults.standard.dictionary(forKey: LibraryPlaytime.storageKey) as? [String: TimeInterval] ?? [:]
+    private var monitor: Task<Void, Never>?
+    private var steamExecutables: [URL: Set<String>] = [:]
+
+    func start(bottles: @escaping @MainActor () -> [Bottle]) {
+        guard monitor == nil else { return }
+        monitor = Task { [weak self] in
+            let clock = ContinuousClock()
+            var previousTime = clock.now
+            var previousGames: Set<String> = []
+            while !Task.isCancelled {
+                guard let self else { return }
+                let activeGames = await self.runningGames(in: bottles())
+                let now = clock.now
+                let elapsed = previousTime.duration(to: now)
+                // Long delays (sleep, a stuck process listing) do not prove
+                // the same game was running for the entire missing interval.
+                if elapsed <= .seconds(30) {
+                    self.add(elapsed, to: previousGames.intersection(activeGames))
+                }
+                previousGames = activeGames
+                previousTime = now
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    func seconds(for item: LibraryEntry) -> TimeInterval {
+        totals[Self.key(for: item)] ?? 0
+    }
+
+    private static func key(for item: LibraryEntry) -> String {
+        if case let .steam(appID) = item.launch { return "steam:\(appID)" }
+        if let url = item.bottleURL, SilverPalaceIntegration.libraryEntry(in: url)?.id == item.id {
+            return "publisher:silver-palace"
+        }
+        return item.id
+    }
+
+    private func add(_ elapsed: Duration, to games: Set<String>) {
+        guard !games.isEmpty else { return }
+        let components = elapsed.components
+        let seconds = Double(components.seconds) + Double(components.attoseconds) / 1e18
+        guard seconds > 0 else { return }
+        var updated = totals
+        for game in games { updated[game, default: 0] += seconds }
+        totals = updated
+        UserDefaults.standard.set(totals, forKey: Self.storageKey)
+    }
+
+    private func runningGames(in bottles: [Bottle]) async -> Set<String> {
+        var active: Set<String> = []
+        for bottle in bottles where bottle.isAvailable {
+            guard let processes = try? await Wine.listProcesses(for: bottle), !processes.isEmpty else { continue }
+            let images = Set(processes.map { $0.imageName.lowercased() })
+            let url = bottle.url
+            var owners: [String: Set<String>] = [:]
+            let silverPalace = SilverPalaceIntegration.libraryEntry(in: url)
+            for game in SteamLibrary.enumerate(bottleURL: url) {
+                let names = steamExecutables[game.installURL] ?? SteamLibrary.executableNames(under: game.installURL)
+                if !names.isEmpty { steamExecutables[game.installURL] = names }
+                for executable in names.intersection(images) {
+                    owners[executable, default: []].insert("steam:\(game.appId)")
+                }
+            }
+            let steamImages = Set(owners.keys)
+            for item in PinnedLibrarySource.items(inBottleAt: url, settings: bottle.settings)
+            where !item.isLauncher && item.id != silverPalace?.id {
+                if case let .program(program) = item.launch {
+                    let image = program.lastPathComponent.lowercased()
+                    if !steamImages.contains(image) {
+                        owners[image, default: []].insert(Self.key(for: item))
+                    }
+                }
+            }
+            if silverPalace != nil, images.contains("silverpalaceclient-win64-shipping.exe") {
+                active.insert("publisher:silver-palace")
+            }
+            // Some titles share executable names. Without a unique match, a
+            // process list cannot establish which game should get that time.
+            active.formUnion(images.flatMap { image -> [String] in
+                guard let matches = owners[image], matches.count == 1 else { return [] }
+                return Array(matches)
+            })
+        }
+        return active
+    }
+}
+
 /// Silver Palace installs a launcher and an uninstaller in the same directory.
 /// The publisher bootstrap owns updates and resolves the current launcher version.
 enum SilverPalaceIntegration {

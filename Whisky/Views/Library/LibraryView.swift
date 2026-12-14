@@ -40,6 +40,7 @@ struct LibraryView: View {
     @AppStorage("librarySort") private var sort: LibrarySort = .recent
 
     @StateObject private var model = LibraryModel()
+    @ObservedObject private var playtime = LibraryPlaytime.shared
     @State private var search: String = ""
     @AppStorage("champagne.pendingSteamAppIDs") private var pendingSteamAppIDsText = ""
     @AppStorage("champagne.pendingSteamAppID") private var legacyPendingSteamAppID = 0
@@ -150,6 +151,7 @@ struct LibraryView: View {
                         item: row.item,
                         bottleName: WhiskyApp.usesAppOnlyExperience ? nil : row.bottleName,
                         lastPlayed: row.lastPlayed,
+                        playtime: playtime.seconds(for: row.item),
                         state: model.state(for: row.item),
                         launch: { model.launch(row, bottles: bottles) }
                     )

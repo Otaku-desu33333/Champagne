@@ -49,6 +49,7 @@ struct LibraryCard: View {
     /// the prefix is plumbing and naming it on every card is noise.
     let bottleName: String?
     let lastPlayed: Date?
+    let playtime: TimeInterval
     let state: LibraryEntryState
     let launch: () -> Void
 
@@ -240,7 +241,10 @@ struct LibraryCard: View {
         } else if item.source == .yaagl {
             parts.append("YAAGL")
         } else {
-            if let lastPlayed {
+            if playtime >= 60 {
+                let duration = Duration.seconds(playtime).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+                parts.append(String(localized: "\(duration) played"))
+            } else if let lastPlayed {
                 parts.append(lastPlayed.formatted(.relative(presentation: .named)))
             } else {
                 parts.append(String(localized: "library.card.neverRun"))
