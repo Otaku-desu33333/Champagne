@@ -131,9 +131,14 @@ If the current rules allow the attempt:
 - A standalone Win32 window and display query passed on the matching Wine
   build. Its builtin renderer failed device creation at Direct3D 11 feature
   level 11_0 and Direct3D 12 feature level 12_0. Adding Champagne's DXVK
-  component made the Direct3D 11 feature level 11_0 check pass. The next
-  trial uses that renderer and a Direct3D 11 preference in the disposable
-  game copy, through the official launcher.
+  component made the Direct3D 11 feature level 11_0 check pass. The follow-up
+  trial used that renderer and a Direct3D 11 preference in the disposable
+  game copy. The publisher launcher loaded DXVK, but the game process only
+  loaded DXGI and Wine's Vulkan bridge, with no Direct3D 11 or 12 module
+  observed. A macOS process sample repeatedly showed the busy game thread
+  in Wine's syscall dispatcher. The sample did not identify the dispatched
+  operation, so it does not justify changing how Wine handles any particular
+  request.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
