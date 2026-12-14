@@ -155,6 +155,14 @@ If the current rules allow the attempt:
   [ABI probe](../scripts/wine-object-directory-abi-probe.c) reproduced the
   cursor reset before the change and passed after it. The publisher launcher
   was opened on the verified patched runtime for an in-game comparison.
+- The user confirmed the title screen on client 1.0.1.0 in the temporary
+  game copy with the patched Champagne runtime. The game trace confirmed
+  the directory cursor was advancing and Direct3D initialized. Sign-in
+  then reproduced a separate fatal breakpoint in `libcef`. Chromium's
+  log reported repeated GPU-process failures before its fatal error. The
+  next comparison sets `r.CEFGPUAcceleration=0` in the disposable game's
+  `Engine.ini` while keeping Direct3D 11 for the game and the official
+  launcher for sign-in.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
