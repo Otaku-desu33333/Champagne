@@ -139,6 +139,13 @@ If the current rules allow the attempt:
   in Wine's syscall dispatcher. The sample did not identify the dispatched
   operation, so it does not justify changing how Wine handles any particular
   request.
+- A call-name trace subsequently identified the busy game thread polling
+  `NtQueryDirectoryObject` roughly 75,000 times per second. The calls
+  returned. A standalone object-directory probe passed on both tested Wine
+  builds, including short-buffer handling, cursor advancement, and the end
+  of enumeration. The follow-up diagnostic samples the status, input index,
+  and number of entries returned by the existing implementation. It does
+  not change the return values or log object names and handles.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
