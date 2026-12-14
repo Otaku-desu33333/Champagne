@@ -1,0 +1,62 @@
+--- a/dlls/ntdll/unix/sync.c
++++ b/dlls/ntdll/unix/sync.c
+@@ -75,6 +75,7 @@
+ #include "msync.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(sync);
++WINE_DECLARE_DEBUG_CHANNEL(champagnedir);
+ 
+ HANDLE keyed_event = 0;
+ int inproc_device_fd = -1;
+@@ -2083,6 +2084,14 @@
+     unsigned int status, i, count, total_len, pos, used_size, used_count, strpool_head;
+     ULONG index = restart ? 0 : *context;
+     struct directory_entry *entries;
++    ULONG sampled_call = 0;
++
++    if (TRACE_ON(champagnedir))
++    {
++        static unsigned int sequence;
++        ULONG n = __atomic_add_fetch( &sequence, 1, __ATOMIC_RELAXED );
++        if (n && (n <= 16 || !(n & (n - 1)))) sampled_call = n;
++    }
+ 
+     if (!(entries = malloc( size ))) return STATUS_NO_MEMORY;
+ 
+@@ -2101,6 +2110,9 @@
+     if (status && status != STATUS_MORE_ENTRIES)
+     {
+         free( entries );
++        if (sampled_call)
++            TRACE_(champagnedir)( "directory n=%lu bytes=%lu single=%u restart=%u index=%lu status=%08x returned=unchanged\n",
++                                  sampled_call, size, single_entry, restart, index, status );
+         return status;
+     }
+ 
+@@ -2156,17 +2168,26 @@
+     if (!count && !status)
+     {
+         if (ret_size) *ret_size = sizeof(*buffer);
++        if (sampled_call)
++            TRACE_(champagnedir)( "directory n=%lu bytes=%lu single=%u restart=%u index=%lu status=%08x packed=0 returned=unchanged\n",
++                                  sampled_call, size, single_entry, restart, index, (unsigned int)STATUS_NO_MORE_ENTRIES );
+         return STATUS_NO_MORE_ENTRIES;
+     }
+ 
+     if (single_entry && !used_count)
+     {
+         if (ret_size) *ret_size = 2 * sizeof(*buffer) + 2 * sizeof(WCHAR) + total_len;
++        if (sampled_call)
++            TRACE_(champagnedir)( "directory n=%lu bytes=%lu single=%u restart=%u index=%lu status=%08x packed=0 returned=unchanged\n",
++                                  sampled_call, size, single_entry, restart, index, (unsigned int)STATUS_BUFFER_TOO_SMALL );
+         return STATUS_BUFFER_TOO_SMALL;
+     }
+ 
+     *context = index + used_count;
+     if (ret_size) *ret_size = strpool_head;
++    if (sampled_call)
++        TRACE_(champagnedir)( "directory n=%lu bytes=%lu single=%u restart=%u index=%lu status=%08x packed=%u next=%lu\n",
++                              sampled_call, size, single_entry, restart, index, status, used_count, index + used_count );
+     return status;
+ }
+ 
