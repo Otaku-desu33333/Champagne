@@ -97,6 +97,26 @@ If the current rules allow the attempt:
 4. Keep the compatibility label unrated until the game reaches a stable,
    playable session. Note graphics, input, crashes, and later updates.
 
+#### 14 December startup findings
+
+- The official launcher completed installation and started the game executable.
+  Stock Champagne Wine 11.0 and Gcenx Wine 11.23 both failed the standalone
+  register NOP probe in [check-wine-rosetta-nop.py](../scripts/check-wine-rosetta-nop.py).
+- An isolated Wine 11.0 build with the
+  [Rosetta register NOP fix](../runtime/patches/wine-11.0-rosetta-register-nop.patch)
+  passed the probe and preserved the illegal-instruction control. It also
+  eliminated the original `0xC000001D` exception on the official launch path.
+- The game still exited before the title screen. The first remaining null
+  write occurred inside `SilverPalaceClient-Win64-ShippingBase.dll` at RVA
+  `0x1D6512E`. During the same startup, Wine reported two unregistered COM
+  classes and the game loaded `ACE-Base64.dll`. These observations do not
+  establish the final exit reason. The game had not loaded a Direct3D module
+  in its own process by the end of the trace.
+- Next comparison: validate the same client through the official launcher
+  on a supported Windows installation. If it reaches the title screen there,
+  capture the first differing startup error in Wine. Keep the publisher's
+  launch path and game security checks intact.
+
 ### YAAGL game launchers
 
 Champagne downloads the official YAAGL app package directly from GitHub, checks
