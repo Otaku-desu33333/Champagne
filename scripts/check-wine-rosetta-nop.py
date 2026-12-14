@@ -49,23 +49,31 @@ def main() -> int:
             WINEDEBUG="-all,err+all,+seh",
         )
         try:
-            for name, instruction in (
-                ("single-byte", b"\x90"),
-                ("memory", b"\x0f\x1f\x00"),
-                ("register", b"\x0f\x1f\xc1"),
+            for name, instruction, should_fault in (
+                ("single-byte NOP", b"\x90", False),
+                ("memory NOP", b"\x0f\x1f\x00", False),
+                ("invalid-opcode control", b"\x0f\x0b", True),
+                ("register NOP", b"\x0f\x1f\xc1", False),
             ):
-                executable = root / f"{name}.exe"
+                executable = root / (name.replace(" ", "-") + ".exe")
                 write_probe(executable, instruction)
                 result = subprocess.run(
                     [wine, executable], env=env, capture_output=True, timeout=90
                 )
-                if result.returncode == 0:
-                    print(f"{name} NOP: passed")
+                illegal_instruction = result.returncode != 0 and b"code=c000001d" in result.stderr
+                if should_fault and illegal_instruction:
+                    print(f"{name}: Wine raised EXCEPTION_ILLEGAL_INSTRUCTION as expected")
                     continue
-                if name == "register" and b"code=c000001d" in result.stderr:
-                    print("register NOP: failed with EXCEPTION_ILLEGAL_INSTRUCTION")
+                if not should_fault and result.returncode == 0:
+                    print(f"{name}: passed")
+                    continue
+                if not should_fault and illegal_instruction:
+                    print(f"{name}: failed with EXCEPTION_ILLEGAL_INSTRUCTION")
                     return 1
-                print(f"{name} NOP: inconclusive (Wine exit {result.returncode})")
+                if should_fault and result.returncode == 0:
+                    print(f"{name}: failed because the instruction did not raise an exception")
+                    return 1
+                print(f"{name}: inconclusive (Wine exit {result.returncode})")
                 return 2
         except subprocess.TimeoutExpired:
             print("Probe inconclusive: Wine timed out")

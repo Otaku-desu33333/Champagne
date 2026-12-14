@@ -1,0 +1,63 @@
+--- a/dlls/ntdll/unix/signal_x86_64.c
++++ b/dlls/ntdll/unix/signal_x86_64.c
+@@ -63,6 +63,7 @@
+ #endif
+ #ifdef __APPLE__
+ # include <mach/mach.h>
++# include <sys/sysctl.h>
+ /* _thread_set_tsd_base is private API for setting GSBASE, added in macOS 10.12.
+  * It's a small thunk that sets %eax, zeroes %esi, and does the syscall (which clobbers
+  * %rcx and %r11).
+@@ -87,6 +88,10 @@
+ WINE_DECLARE_DEBUG_CHANNEL(seh);
+ 
+ #include "dwarf.h"
++
++#ifdef __APPLE__
++static int rosetta_translated;
++#endif
+ 
+ static USHORT cs32_sel;  /* selector for %cs in 32-bit mode */
+ static USHORT cs64_sel;  /* selector for %cs in 64-bit mode */
+@@ -2409,6 +2414,23 @@
+         rec.ExceptionCode = EXCEPTION_ARRAY_BOUNDS_EXCEEDED;
+         break;
+     case TRAP_x86_PRIVINFLT:   /* Invalid opcode exception */
++#ifdef __APPLE__
++        if (rosetta_translated && CS_sig(ucontext) == cs64_sel)
++        {
++            BYTE insn[3];
++
++            /* Rosetta can reject the unprefixed register form of 0F 1F /0.
++             * This instruction has no effects other than advancing RIP.
++             * Keep all other encodings on the normal exception path. */
++            if (virtual_uninterrupted_read_memory( rec.ExceptionAddress, insn, sizeof(insn) ) == sizeof(insn) &&
++                insn[0] == 0x0f && insn[1] == 0x1f && (insn[2] & 0xf8) == 0xc0)
++            {
++                RIP_sig(ucontext) += sizeof(insn);
++                leave_handler( ucontext );
++                return;
++            }
++        }
++#endif
+         rec.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION;
+         break;
+     case TRAP_x86_STKFLT:  /* Stack fault */
+@@ -2831,10 +2853,17 @@
+ void signal_init_process(void)
+ {
+     struct sigaction sig_act;
++#ifdef __APPLE__
++    size_t translated_size = sizeof(rosetta_translated);
++#endif
+     WOW_TEB *wow_teb = get_wow_teb( NtCurrentTeb() );
+     struct ntdll_thread_data *thread_data = ntdll_get_thread_data();
+     void *ptr, *kernel_stack = (char *)thread_data->kernel_stack + kernel_stack_size;
+ 
++#ifdef __APPLE__
++    if (sysctlbyname( "sysctl.proc_translated", &rosetta_translated, &translated_size, NULL, 0 ))
++        rosetta_translated = 0;
++#endif
+     if (user_shared_data->XState.Size) xstate_size = user_shared_data->XState.Size - sizeof(XSAVE_FORMAT);
+     frame_size = offsetof( struct syscall_frame, xstate ) + xstate_size;
+ 
