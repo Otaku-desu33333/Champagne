@@ -125,8 +125,9 @@ If the current rules allow the attempt:
   Direct3D 11 and 12 devices in separate smoke checks. In a temporary copy of the
   installed game environment, the official launcher started the client, which
   loaded ACE and DXGI and remained running beyond the earlier exit. The trace
-  still showed null writes in the same client DLL, so process lifetime alone
-  does not establish that the title screen rendered.
+  still showed null writes in the same client DLL. After more than 45 minutes
+  the user confirmed that neither the title screen nor the launcher was
+  visible. The game was still using CPU, so the trial was stopped as a hang.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
