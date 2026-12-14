@@ -116,6 +116,10 @@ If the current rules allow the attempt:
   reproduced the same module offset and the subsequent ACE library load.
   There was still no illegal-instruction exception or Direct3D initialization
   in the game process.
+- A separate build of the CrossOver 26.3 Wine module failed before the probe
+  because its wineserver protocol did not match Champagne's runtime
+  (`version mismatch 930/1809`). Compare complete matching runtimes. Do not
+  install that module into Champagne's runtime.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
