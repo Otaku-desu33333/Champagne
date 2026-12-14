@@ -215,8 +215,9 @@ extension ContentView {
     }
 
     var sortedBottles: [Bottle] {
-        let managed = bottleVM.managedSteamBottleURL?.standardizedFileURL
-        return bottleVM.bottles.filter { $0.url.standardizedFileURL != managed }.sorted()
+        let managed = Set([bottleVM.managedSteamBottleURL, bottleVM.dedicatedSteamBottleURL]
+            .compactMap { $0?.standardizedFileURL })
+        return bottleVM.bottles.filter { !managed.contains($0.url.standardizedFileURL) }.sorted()
     }
 }
 

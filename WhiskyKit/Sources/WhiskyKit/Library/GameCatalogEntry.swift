@@ -268,6 +268,21 @@ public enum GameCatalogSeed {
             + "appId=sdk_launchen_prod&source=KHNpZ21vYnx8KQ&platform=global_prod"
     )!
 
+    public static let detroitSteamTargets = [
+        GameCatalogEntry(
+            id: "detroit-become-human",
+            title: "Detroit: Become Human",
+            aliases: ["Detroit Become Human", "DBH"],
+            installSources: [.steam(appID: 1_222_140)]
+        ),
+        GameCatalogEntry(
+            id: "detroit-become-human-demo",
+            title: "Detroit: Become Human Demo",
+            aliases: ["Detroit Become Human Demo"],
+            installSources: [.steam(appID: 1_224_230)]
+        )
+    ]
+
     /// A free, cross-platform title with an official Windows installer and a
     /// Steam listing. It exercises both acquisition routes without implying
     /// that Champagne's Wine runtime has been tested with the game.

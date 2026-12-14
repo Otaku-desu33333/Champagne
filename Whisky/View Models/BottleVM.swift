@@ -112,6 +112,20 @@ final class BottleVM: ObservableObject {
     @Published var steamSetupError: String?
     @Published var gameInstallActivity: GameInstallActivity?
     @Published var managedSteamBottleURL: URL? = UserDefaults.standard.url(forKey: "champagne.managedSteamBottle")
+    @Published private(set) var dedicatedSteamBottleURL: URL? =
+        UserDefaults.standard.url(forKey: "champagne.dedicatedSteamBottle")
+
+    var steamInstallBottleURL: URL? {
+        if let dedicatedSteamBottleURL { return dedicatedSteamBottleURL }
+        guard let managedSteamBottleURL,
+              SteamLibrary.detectInstall(bottleURL: managedSteamBottleURL) != nil else { return nil }
+        return managedSteamBottleURL
+    }
+
+    func rememberDedicatedSteamBottle(_ url: URL?) {
+        UserDefaults.standard.set(url, forKey: "champagne.dedicatedSteamBottle")
+        dedicatedSteamBottleURL = url
+    }
 
     func rememberManagedSteamBottle(_ url: URL) {
         UserDefaults.standard.set(url, forKey: "champagne.managedSteamBottle")
@@ -192,7 +206,9 @@ final class BottleVM: ObservableObject {
 
     /// Creates a managed environment and waits until initialization and registry
     /// persistence finish. Callers can then safely start an installer in it.
-    func createManagedBottle(bottleName: String, winVersion: WinVersion, bottleURL: URL) async -> Bottle? {
+    func createManagedBottle(
+        bottleName: String, winVersion: WinVersion, bottleURL: URL, dedicatedToSteam: Bool = false
+    ) async -> Bottle? {
         let request = BottleCreationRequest(
             bottleName: bottleName,
             winVersion: winVersion,
@@ -201,9 +217,15 @@ final class BottleVM: ObservableObject {
         )
         // Record the planned location before creation, so a restart between
         // registry persistence and this method returning cannot orphan it.
-        rememberManagedSteamBottle(request.newBottleDir)
+        if dedicatedToSteam {
+            rememberDedicatedSteamBottle(request.newBottleDir)
+        } else {
+            rememberManagedSteamBottle(request.newBottleDir)
+        }
         let result = await createBottleTask(request: request)
-        if result == nil, managedSteamBottleURL?.standardizedFileURL == request.newBottleDir.standardizedFileURL {
+        if result == nil, dedicatedToSteam, dedicatedSteamBottleURL == request.newBottleDir {
+            rememberDedicatedSteamBottle(nil)
+        } else if result == nil, managedSteamBottleURL?.standardizedFileURL == request.newBottleDir.standardizedFileURL {
             forgetManagedSteamBottle()
         }
         return result

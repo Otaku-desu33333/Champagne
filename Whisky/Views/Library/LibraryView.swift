@@ -260,7 +260,7 @@ struct LibraryView: View {
                 continue
             }
 
-            if let bottleURL = bottleVM.managedSteamBottleURL {
+            if let bottleURL = bottleVM.steamInstallBottleURL {
                 let progress = await Task.detached(priority: .utility) {
                     SteamLibrary.installProgress(appID: appID, bottleURL: bottleURL)
                 }.value

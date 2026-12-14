@@ -73,6 +73,7 @@ struct GameDiscoverView: View {
                 )
             }
         games.append(GameCatalogSeed.publisherInstallSmokeTest)
+        games.append(contentsOf: GameCatalogSeed.detroitSteamTargets)
         let supplementalGames = games.sorted {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
         }
@@ -138,7 +139,7 @@ struct GameDiscoverView: View {
             let ids = pendingAppIDs
             installProgress = [:]
             while !ids.isEmpty && !Task.isCancelled {
-                if let url = bottleVM.managedSteamBottleURL {
+                if let url = bottleVM.steamInstallBottleURL {
                     let progress = await Task.detached(priority: .utility) {
                         Dictionary(uniqueKeysWithValues: ids.compactMap { id in
                             SteamLibrary.installProgress(appID: id, bottleURL: url).map { (id, $0) }
@@ -532,7 +533,7 @@ struct GameDiscoverView: View {
             }
         }
         do {
-            let bottle = try await managedGameBottle()
+            let bottle = try await managedSteamBottle()
             // This environment is dedicated to Steam. Apply the same launcher
             // profile used by the existing Steam orchestrator before either
             // the installer or the client starts.
@@ -633,7 +634,43 @@ struct GameDiscoverView: View {
         }
     }
 
-    /// Reuses Champagne's managed game environment across all supported stores.
+    @MainActor
+    private func managedSteamBottle() async throws -> Bottle {
+        if bottleVM.bottles.isEmpty {
+            bottleVM.loadBottles()
+        }
+        if let reserved = bottleVM.dedicatedSteamBottleURL,
+           bottleVM.bottlesList.canDiscardUncreatedReservation(reserved) {
+            bottleVM.rememberDedicatedSteamBottle(nil)
+        }
+        if let saved = bottleVM.steamInstallBottleURL {
+            let savedPath = Self.canonicalBottlePath(saved)
+            if let bottle = bottleVM.bottles.first(where: {
+                $0.isAvailable && Self.canonicalBottlePath($0.url) == savedPath
+            }) {
+                return bottle
+            }
+            throw NSError(domain: "ChampagneSteamSetup", code: 5, userInfo: [
+                NSLocalizedDescriptionKey: "Your Steam environment could not be found. Restore or re-import it to continue."
+            ])
+        }
+        let registered = bottleVM.bottles.filter { $0.isAvailable && $0.settings.name == "Champagne Steam" }
+        if registered.count == 1, let bottle = registered.first {
+            bottleVM.rememberDedicatedSteamBottle(bottle.url)
+            return bottle
+        }
+        guard registered.isEmpty, let bottle = await bottleVM.createManagedBottle(
+            bottleName: "Champagne Steam", winVersion: .win10,
+            bottleURL: BottleData.defaultBottleDir, dedicatedToSteam: true
+        ) else {
+            throw NSError(domain: "ChampagneSteamSetup", code: 6, userInfo: [
+                NSLocalizedDescriptionKey: "Champagne could not select a Steam environment."
+            ])
+        }
+        return bottle
+    }
+
+    /// Reuses Champagne's managed publisher environment.
     @MainActor
     private func managedGameBottle(
         preparingStatus: String? = "Preparing your game environment…"
