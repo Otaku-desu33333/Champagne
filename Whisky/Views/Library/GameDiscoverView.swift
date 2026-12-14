@@ -1032,8 +1032,19 @@ struct GameDiscoverView: View {
         }
 
         await bottle.updateInstalledPrograms()
-        let newStartMenuPrograms = bottle.getStartMenuPrograms().filter { !existingProgramURLs.contains($0.url) }
-        let newPrograms = bottle.programs.filter { !existingProgramURLs.contains($0.url) }
+        if title == SilverPalaceIntegration.title,
+           let publisher = SilverPalaceIntegration.libraryEntry(in: bottle.url) {
+            bottleVM.loadBottles()
+            return publisher
+        }
+        let areNewLaunchPrograms: (Program) -> Bool = { program in
+            let executable = program.url.deletingPathExtension().lastPathComponent.lowercased()
+            let isUninstaller = executable.hasPrefix("uninstall")
+                || executable.range(of: #"^unins[0-9]+$"#, options: .regularExpression) != nil
+            return !isUninstaller && !existingProgramURLs.contains(program.url)
+        }
+        let newStartMenuPrograms = bottle.getStartMenuPrograms().filter(areNewLaunchPrograms)
+        let newPrograms = bottle.programs.filter(areNewLaunchPrograms)
         let titleMatches = newPrograms.filter {
             $0.url.deletingPathExtension().lastPathComponent.localizedCaseInsensitiveContains(title)
         }

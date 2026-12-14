@@ -120,6 +120,13 @@ If the current rules allow the attempt:
   because its wineserver protocol did not match Champagne's runtime
   (`version mismatch 930/1809`). Compare complete matching runtimes. Do not
   install that module into Champagne's runtime.
+- A complete experimental CrossOver 26.3 Wine build with the register NOP fix
+  passed the standalone probe, reached the publisher over HTTPS, and created
+  Direct3D 11 and 12 devices in separate smoke checks. In a temporary copy of the
+  installed game environment, the official launcher started the client, which
+  loaded ACE and DXGI and remained running beyond the earlier exit. The trace
+  still showed null writes in the same client DLL, so process lifetime alone
+  does not establish that the title screen rendered.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's

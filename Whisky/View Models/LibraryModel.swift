@@ -124,8 +124,15 @@ final class LibraryModel: ObservableObject {
             // Pins come straight from settings, which is a main-actor read.
             // Steam is the part that walks the filesystem, so only that goes
             // off the main actor, and it needs nothing but the bottle URL.
-            let pinned = PinnedLibrarySource.items(inBottleAt: url, settings: bottle.settings)
-            let (steam, programLastPlayed) = await Task.detached(priority: .utility) {
+            var pinned = PinnedLibrarySource.items(inBottleAt: url, settings: bottle.settings)
+            if WhiskyApp.usesAppOnlyExperience {
+                pinned.removeAll { SilverPalaceIntegration.isLegacyUninstaller($0, in: url) }
+                if let publisher = SilverPalaceIntegration.libraryEntry(in: url) {
+                    pinned.removeAll { $0.id == publisher.id }
+                    pinned.append(publisher)
+                }
+            }
+            let (steam, programLastPlayed) = await Task.detached(priority: .utility) { [pinned] in
                 let steamEntries = SteamLibrarySource.entries(inBottleAt: url)
                     .filter { item in
                         guard case let .steam(appID) = item.launch else { return true }
@@ -342,6 +349,36 @@ extension LibraryModel {
             orchestrator.stop()
         }
         trackedSteamGameIDs.removeAll()
+    }
+}
+
+/// Silver Palace installs a launcher and an uninstaller in the same directory.
+/// The publisher bootstrap owns updates and resolves the current launcher version.
+enum SilverPalaceIntegration {
+    static let title = "Silver Palace"
+
+    private static func launcherDirectory(in bottleURL: URL) -> URL {
+        bottleURL.appending(path: "drive_c/Program Files/SilverPalaceLauncherGlobal", directoryHint: .isDirectory)
+    }
+
+    static func libraryEntry(in bottleURL: URL) -> LibraryEntry? {
+        let bootstrap = launcherDirectory(in: bottleURL).appending(path: "Launcher.exe", directoryHint: .notDirectory)
+        guard let values = try? bootstrap.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink == false else { return nil }
+        return LibraryEntry(
+            id: "pinned:\(bootstrap.path(percentEncoded: false))",
+            name: title,
+            iconURL: bootstrap,
+            bottleURL: bottleURL,
+            source: .pinned,
+            launch: .program(bootstrap)
+        )
+    }
+
+    static func isLegacyUninstaller(_ entry: LibraryEntry, in bottleURL: URL) -> Bool {
+        guard case let .program(programURL) = entry.launch else { return false }
+        let knownUninstaller = launcherDirectory(in: bottleURL).appending(path: "Uninstaller.exe")
+        return programURL.standardizedFileURL.path() == knownUninstaller.standardizedFileURL.path()
     }
 }
 
