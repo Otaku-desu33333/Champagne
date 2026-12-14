@@ -112,6 +112,10 @@ If the current rules allow the attempt:
   classes and the game loaded `ACE-Base64.dll`. These observations do not
   establish the final exit reason. The game had not loaded a Direct3D module
   in its own process by the end of the trace.
+- Repeating the official launch after One-Click Repair on client 1.0.1.0
+  reproduced the same module offset and the subsequent ACE library load.
+  There was still no illegal-instruction exception or Direct3D initialization
+  in the game process.
 - Next comparison: validate the same client through the official launcher
   on a supported Windows installation. If it reaches the title screen there,
   capture the first differing startup error in Wine. Keep the publisher's
