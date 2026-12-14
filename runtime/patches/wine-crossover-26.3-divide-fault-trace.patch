@@ -1,0 +1,112 @@
+--- a/dlls/ntdll/unix/debug.c
++++ b/dlls/ntdll/unix/debug.c
+@@ -57,6 +57,7 @@
+ C_ASSERT( sizeof(struct debug_info) == 0x800 );
+ 
+ static BOOL init_done;
++static int debug_output_fd = STDERR_FILENO;
+ static struct debug_info initial_info;  /* debug info for initial thread */
+ static unsigned char default_flags = (1 << __WINE_DBCL_ERR) | (1 << __WINE_DBCL_FIXME);
+ static int nb_debug_options = -1;
+@@ -197,6 +198,29 @@
+     exit(1);
+ }
+ 
++/*
++ * A detached Windows child can have stderr set to /dev/null. Allow a
++ * pre-created, owner-only file to capture opt-in diagnostics independently
++ * of the launcher's console and inherited file handles.
++ */
++static void init_debug_output(void)
++{
++    const char *path = getenv( "CHAMPAGNE_WINE_TRACE_FILE" );
++    struct stat st;
++    int fd;
++
++    if (!path || path[0] != '/') return;
++    fd = open( path, O_WRONLY | O_APPEND | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC );
++    if (fd == -1) return;
++    if (fstat( fd, &st ) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
++        (st.st_mode & (S_IRWXG | S_IRWXO)))
++    {
++        close( fd );
++        return;
++    }
++    debug_output_fd = fd;
++}
++
+ /* initialize all options at startup */
+ static void init_options(void)
+ {
+@@ -205,9 +229,10 @@
+     struct stat st1, st2;
+ 
+     nb_debug_options = 0;
++    init_debug_output();
+ 
+     /* check for stderr pointing to /dev/null */
+-    if (!fstat( 2, &st1 ) && S_ISCHR(st1.st_mode) &&
++    if (debug_output_fd == STDERR_FILENO && !fstat( debug_output_fd, &st1 ) && S_ISCHR(st1.st_mode) &&
+         !stat( "/dev/null", &st2 ) && S_ISCHR(st2.st_mode) &&
+         st1.st_rdev == st2.st_rdev)
+     {
+@@ -279,7 +304,7 @@
+ {
+     struct wine_dbg_write_params *params = args;
+ 
+-    return write( 2, params->str, params->len );
++    return write( debug_output_fd, params->str, params->len );
+ }
+ 
+ #ifdef _WIN64
+@@ -294,7 +319,7 @@
+         unsigned int len;
+     } const *params32 = args;
+ 
+-    return write( 2, ULongToPtr(params32->str), params32->len );
++    return write( debug_output_fd, ULongToPtr(params32->str), params32->len );
+ }
+ #endif
+ 
+@@ -310,7 +335,7 @@
+     if (end)
+     {
+         ret += append_output( info, str, end + 1 - str );
+-        write( 2, info->output, info->out_pos );
++        write( debug_output_fd, info->output, info->out_pos );
+         info->out_pos = 0;
+         str = end + 1;
+     }
+--- a/dlls/ntdll/unix/signal_x86_64.c
++++ b/dlls/ntdll/unix/signal_x86_64.c
+@@ -77,6 +77,7 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(unwind);
+ WINE_DECLARE_DEBUG_CHANNEL(seh);
++WINE_DECLARE_DEBUG_CHANNEL(champagnefpe);
+ 
+ #include "dwarf.h"
+ 
+@@ -2646,6 +2647,22 @@
+         break;
+     case FPE_INTDIV:
+         rec.ExceptionCode = EXCEPTION_INT_DIVIDE_BY_ZERO;
++        if (TRACE_ON(champagnefpe))
++        {
++            static const char hex[] = "0123456789abcdef";
++            BYTE instruction[15];
++            char bytes[sizeof(instruction) * 2 + 1];
++            unsigned int i, len = virtual_uninterrupted_read_memory( rec.ExceptionAddress,
++                                                                       instruction, sizeof(instruction) );
++            for (i = 0; i < len; ++i)
++            {
++                bytes[2 * i] = hex[instruction[i] >> 4];
++                bytes[2 * i + 1] = hex[instruction[i] & 15];
++            }
++            bytes[2 * i] = 0;
++            TRACE_(champagnefpe)( "integer divide fault at %p, instruction bytes %s\n",
++                                  rec.ExceptionAddress, bytes );
++        }
+         break;
+     case FPE_INTOVF:
+         rec.ExceptionCode = EXCEPTION_INT_OVERFLOW;
