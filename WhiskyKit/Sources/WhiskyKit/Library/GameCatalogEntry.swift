@@ -270,6 +270,11 @@ public enum GameCatalogSeed {
 
     public static let steamFirstTargets = [
         GameCatalogEntry(
+            id: "how-to-fish",
+            title: "How to Fish",
+            installSources: [.steam(appID: 4_001_890)]
+        ),
+        GameCatalogEntry(
             id: YaaglGame.zenlessZoneZero.catalogID,
             title: YaaglGame.zenlessZoneZero.title,
             aliases: YaaglGame.zenlessZoneZero.aliases,
