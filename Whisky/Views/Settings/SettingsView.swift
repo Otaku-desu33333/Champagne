@@ -17,9 +17,11 @@
 //
 
 import SwiftUI
+import Sparkle
 import WhiskyKit
 
 struct SettingsView: View {
+    var updater: SPUUpdater? = nil
     @AppStorage("SUEnableAutomaticChecks") var whiskyUpdate = true
     @AppStorage("killOnTerminate") var killOnTerminate = true
     @AppStorage("showMenuBarExtra") var showMenuBarExtra = false
@@ -75,6 +77,9 @@ struct SettingsView: View {
             }
             Section("settings.updates") {
                 if SparkleUpdateConfiguration.isConfigured {
+                    if let updater {
+                        SparkleView(updater: updater)
+                    }
                     Toggle("settings.toggle.whisky.updates", isOn: $whiskyUpdate)
                 }
                 Toggle("settings.toggle.whiskywine.updates", isOn: $checkWhiskyWineUpdates)

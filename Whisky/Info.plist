@@ -74,6 +74,8 @@
 	<string>Champagne needs access to removable volumes when bottles are stored on external drives.</string>
 	<key>SUFeedURL</key>
 	<string>https://raw.githubusercontent.com/Otaku-desu33333/Champagne/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ihwdu8ptc4FrGGnY9Km3ITMYFoFTWM7wQx9dOZkBeVM=</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

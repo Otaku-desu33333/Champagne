@@ -19,7 +19,7 @@ The app's runtime manifest is dist/pages/WhiskyWineVersion.plist, deployed with 
 
 6. Commit the release metadata, push the branch, then create and publish the app-vX.Y.Z tag and GitHub Release.
 
-Sparkle distribution also requires the matching public key in the app and its private key on the signing machine. Do not regenerate that key for an established update channel.
+For GitHub-hosted Sparkle updates, `bash scripts/prepare-update.sh /path/to/Champagne.app app-vX.Y.Z /path/to/Sparkle/bin` creates a signed `Champagne.zip` and an updated `appcast.xml` in `build/sparkle-update/app-vX.Y.Z`. Upload the zip to the matching GitHub Release, then commit the generated feed to the default branch. The app bundle's build number must increase for every release. The script reads the `champagne-updates` signing key from the Mac's login keychain and checks that its public key matches the app. Keep a secure backup of that private key. Losing it prevents existing installations from accepting future updates without a supported key rotation.
 
 ## Wine runtime release
 
@@ -37,4 +37,4 @@ The runtime catalog also lists Wine Libraries releases from the configured commu
 
 ## External setup
 
-GitHub Pages, release publishing, Sparkle signing, Apple Developer signing, and notarization each require account or repository configuration. The source config points to this repository, but these credentials and service settings must be completed by the maintainer before production distribution.
+GitHub Releases and the repository's raw `appcast.xml` can host app updates without a separate service. Developer ID signing and notarization require Apple developer credentials and are needed for the signed and notarized release workflow above.

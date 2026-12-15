@@ -319,7 +319,7 @@ struct WhiskyApp: App {
             }
         }
         Settings {
-            SettingsView()
+            SettingsView(updater: updaterController.updater)
         }
         MenuBarExtra("Champagne", systemImage: "wineglass", isInserted: menuBarExtraVisibility) {
             WhiskyMenuBarView()
