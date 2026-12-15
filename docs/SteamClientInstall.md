@@ -8,11 +8,11 @@ environment:
 1. The first Steam install prepares that environment and downloads Valve's
    Windows `SteamSetup.exe` over HTTPS. Champagne checks the final download host
    and Windows executable signature, then runs Steam Setup silently.
-2. Champagne starts `steam.exe` with `steam://install/<appID>` for the selected
-   game.
-3. Steam's own window handles sign-in, ownership checks, purchase screens, and
-   the game download. Champagne does not ask for the account name, password, or
-   Steam Guard code.
+2. Champagne asks the Windows client to start the selected download using
+   `steam.exe +app_install <appID>`. If Steam signs in after receiving the
+   request and the download has yet to start, Champagne sends it once more.
+3. Steam handles sign-in, ownership checks, any prompts, and the download.
+   Sign in or review a prompt in Steam when it asks.
 4. Champagne reads Steam's app manifests to show install progress and add fully
    installed games to its library.
 

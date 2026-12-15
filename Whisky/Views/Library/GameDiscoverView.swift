@@ -210,7 +210,7 @@ struct GameDiscoverView: View {
                     Text("\(title) is installed. Find it in your library.")
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("\(title): Sign in and follow the install prompt in Steam to check access and download the game.")
+                    Text("\(title): Waiting for Steam to start the download.")
                         .foregroundStyle(.secondary)
                 }
                 Button("Dismiss status") {
@@ -589,20 +589,54 @@ struct GameDiscoverView: View {
                 ])
             }
             rememberPending(appID)
-            bottleVM.steamSetupStatus = "Opening Steam for \(title)…"
+            let waitingMessage = "Waiting for Steam to start the download. Sign in or review its prompt if asked."
+            bottleVM.steamSetupStatus = waitingMessage
             updateLibraryInstall(
                 id: activityID,
                 title: title,
-                message: "Opening Steam. Sign in and follow its install prompt for \(title).",
+                message: waitingMessage,
                 phase: .waitingForSteam,
                 steamAppID: appID
             )
             let steamExe = steamRoot.appending(path: "steam.exe")
-            let steamInstallURL = "steam://install/\(appID)"
+            let priorLogon = SteamLibrary.latestSuccessfulLogon(steamRoot: steamRoot)
+            let arguments = ["+app_install", String(appID)]
             _ = try await Wine.runProgram(
-                at: steamExe, args: [steamInstallURL], bottle: bottle
+                at: steamExe, args: arguments, bottle: bottle
             )
-            bottleVM.steamSetupStatus = "Steam is open. Sign in there and follow its install prompt for \(title)."
+            // A client that is already signed in can handle the request
+            // immediately. Replay it after a fresh login if Steam did not
+            // queue it, without asking the user to find the game in Steam.
+            let deadline = ContinuousClock.now + .seconds(300)
+            let bottleURL = bottle.url
+            var sentAfterLogon = false
+            while ContinuousClock.now < deadline {
+                guard bottleVM.gameInstallActivity?.id == activityID else { return }
+                let (progress, logon) = await Task.detached(priority: .utility) {
+                    let progress = SteamLibrary.installProgress(appID: appID, bottleURL: bottleURL)
+                    let logon = SteamLibrary.latestSuccessfulLogon(steamRoot: steamRoot)
+                    return (progress, logon)
+                }.value
+                guard bottleVM.gameInstallActivity?.id == activityID else { return }
+                if progress?.installed == true || (progress?.totalBytes ?? 0) > 0 {
+                    bottleVM.steamSetupStatus = nil
+                    return
+                }
+                if !sentAfterLogon, let logon, logon != priorLogon {
+                    _ = try await Wine.runProgram(at: steamExe, args: arguments, bottle: bottle)
+                    sentAfterLogon = true
+                }
+                try await Task.sleep(for: .seconds(2))
+            }
+            guard bottleVM.gameInstallActivity?.id == activityID else { return }
+            bottleVM.steamSetupStatus = nil
+            updateLibraryInstall(
+                id: activityID,
+                title: title,
+                message: "Steam hasn’t started the download. Check for a prompt in Steam or retry from Discover.",
+                phase: .failed,
+                steamAppID: appID
+            )
         } catch {
             // A later request may already be in progress after this launch
             // started. Do not overwrite its status with an older result.

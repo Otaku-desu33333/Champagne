@@ -118,6 +118,23 @@ struct LibraryCatalogueTests {
         #expect(marker.needsSetup(clientExists: false))
     }
 
+    @Test("Steam logon detection waits for a completed sign-in and returns only its timestamp")
+    func steamLogonDetection() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let logs = root.appending(path: "logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let connectionLog = logs.appending(path: "connection_log.txt")
+        let partial = "[2026-12-15 11:00:01] [Logging On, 4, 7] [account] RecvMsgClientLogOnResponse() : 'OK'"
+        let complete = "[2026-12-15 11:00:02] [Logged On, 4, 7] [account] "
+            + "RecvMsgClientLogOnResponse() : processing complete"
+        #expect(SteamLibrary.latestSuccessfulLogon(steamRoot: root) == nil)
+        try partial.write(to: connectionLog, atomically: true, encoding: .utf8)
+        #expect(SteamLibrary.latestSuccessfulLogon(steamRoot: root) == nil)
+        try [partial, complete].joined(separator: "\r\n").write(to: connectionLog, atomically: true, encoding: .utf8)
+        #expect(SteamLibrary.latestSuccessfulLogon(steamRoot: root) == "[2026-12-15 11:00:02")
+    }
+
     @Test("Discovery carries the critical compatibility issue for a Steam game")
     func discoveryShowsCompatibilityIssue() throws {
         let entry = GameDBEntry(

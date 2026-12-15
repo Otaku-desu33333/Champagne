@@ -34,6 +34,31 @@ public struct SteamGame: Identifiable, Equatable, Sendable {
 /// Discovers a Windows Steam installation inside a Wine bottle and
 /// enumerates its installed games across all configured library folders.
 public enum SteamLibrary {
+    /// Steam can discard a launch-time install command while it waits for
+    /// sign-in. Compare the latest successful logon before and after opening
+    /// the client so the pending command can be resent once after sign-in.
+    public static func latestSuccessfulLogon(steamRoot: URL) -> String? {
+        let log = steamRoot.appending(path: "logs/connection_log.txt")
+        guard let file = try? FileHandle(forReadingFrom: log) else { return nil }
+        defer { try? file.close() }
+        let bytes = 64 * 1024
+        do {
+            let end = try file.seekToEnd()
+            try file.seek(toOffset: end - min(end, UInt64(bytes)))
+            guard let tail = try file.read(upToCount: bytes) else { return nil }
+            return String(decoding: tail, as: UTF8.self)
+                .split(whereSeparator: \.isNewline)
+                .last {
+                    $0.contains("[Logged On,")
+                        && $0.contains("RecvMsgClientLogOnResponse() : processing complete")
+                }
+                // Keep the timestamp without exposing the account or log text.
+                .map { String($0.prefix(while: { $0 != "]" })) }
+        } catch {
+            return nil
+        }
+    }
+
     /// A snapshot of Steam's own install record. Missing or unreadable records
     /// return nil; they do not prove that Steam rejected an install request.
     public struct InstallProgress: Equatable, Sendable {

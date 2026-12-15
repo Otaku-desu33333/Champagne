@@ -302,20 +302,7 @@ struct LibraryView: View {
                         title: currentActivity.title,
                         message: "Downloading \(currentActivity.title) in Steam…",
                         phase: .downloading,
-                        progress: min(1, Double(downloaded) / Double(total)),
-                        steamAppID: appID,
-                        libraryEntry: currentActivity.libraryEntry
-                    )
-                    if bottleVM.gameInstallActivity != updatedActivity {
-                        bottleVM.gameInstallActivity = updatedActivity
-                    }
-                } else if currentActivity.phase != .downloading {
-                    let updatedActivity = GameInstallActivity(
-                        id: currentActivity.id,
-                        title: currentActivity.title,
-                        message: "Steam is open. Sign in and follow its install prompt for \(currentActivity.title).",
-                        phase: .waitingForSteam,
-                        progress: nil,
+                        progress: downloaded > 0 ? min(1, Double(downloaded) / Double(total)) : nil,
                         steamAppID: appID,
                         libraryEntry: currentActivity.libraryEntry
                     )
