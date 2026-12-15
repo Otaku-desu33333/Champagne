@@ -20,12 +20,6 @@ import AppKit
 import SwiftUI
 import WhiskyKit
 
-extension Color {
-    init(_ palette: IconPalette) {
-        self.init(.sRGB, red: palette.red, green: palette.green, blue: palette.blue)
-    }
-}
-
 /// Where an entry is in a launch.
 enum LibraryEntryState: Equatable {
     /// Not started, or started and already exited.
@@ -36,7 +30,7 @@ enum LibraryEntryState: Equatable {
     case running
 }
 
-/// One library entry, coloured by its own icon.
+/// One library entry with its icon, title, and launch status.
 ///
 /// Landscape rather than the portrait box art other launchers use, because they
 /// download 600x900 posters and we have a 32 to 256px icon out of the
@@ -54,22 +48,10 @@ struct LibraryCard: View {
     let launch: () -> Void
 
     @State private var icon: Image?
-    @State private var artwork: Image?
-    @State private var palette: IconPalette = .neutral
     @State private var isHovering = false
     @FocusState private var isFocused: Bool
 
-    /// Both stops are opaque. A gradient that fades towards transparent
-    /// composites against the window, which is near-white in light mode, and
-    /// the white label on top of that corner falls to about 2:1 contrast.
-    private var backdrop: Color { Color(palette.deepened()) }
-    private var backdropDeep: Color { Color(palette.deepened(toLuminance: 0.07)) }
-
-    /// Taken from the palette rather than hardcoded, so the label cannot end up
-    /// the same lightness as what is behind it if the deepening target moves.
-    private var foreground: Color {
-        palette.deepened().prefersLightForeground ? .white : .black
-    }
+    static let height: CGFloat = 132
 
     /// A launcher is named by what it is. A pin takes its name from the
     /// executable, which is how the Steam client ends up on screen as "steam".
@@ -107,43 +89,11 @@ struct LibraryCard: View {
 
     private var card: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(
-                colors: [backdrop, backdropDeep],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            if let artwork {
-                // Steam cached this art inside the bottle, so a Steam game shows
-                // its own banner with nothing fetched. Sized by an empty layer
-                // rather than by the image: scaledToFill on its own reports the
-                // image's size upward and the card grows to fit it.
-                Color.clear
-                    .overlay {
-                        artwork
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .clipped()
-                    .overlay {
-                        // The scrim is what keeps the name readable over art we
-                        // do not control.
-                        LinearGradient(
-                            colors: [.black.opacity(0.05), .black.opacity(0.75)],
-                            startPoint: .center,
-                            endPoint: .bottom
-                        )
-                    }
-            }
+            ChampagneTheme.cardSurface
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
-                    // The icon tile is the identity when there is no artwork.
-                    // With artwork it would sit on top of the thing it stands in
-                    // for, so it goes.
-                    if artwork == nil {
-                        iconView
-                    }
+                    iconView
                     Spacer()
                     statusView
                 }
@@ -157,15 +107,12 @@ struct LibraryCard: View {
                     .truncationMode(.tail)
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundStyle(foreground.opacity(0.7))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             .padding(14)
         }
-        // Artwork brings its own scrim, so a card showing art is always dark
-        // under the label whatever the sampled palette says.
-        .foregroundStyle(artwork == nil ? foreground : .white)
-        .frame(height: 132)
+        .frame(height: Self.height)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -217,6 +164,7 @@ struct LibraryCard: View {
         if let icon {
             icon
                 .resizable()
+                .scaledToFit()
                 .frame(width: 44, height: 44)
                 .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
         } else {
@@ -256,29 +204,19 @@ struct LibraryCard: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Decoding and palette sampling both happen inside ``IconCache``, which is
-    /// where the reasoning about repeating them lives.
+    /// Load the game icon, falling back to cached Steam artwork.
     private func loadIcon() async {
         if case let .nativeApp(appURL) = item.launch {
             icon = Image(nsImage: NSWorkspace.shared.icon(forFile: appURL.path()))
-            palette = .neutral
             return
         }
-        if let artworkURL = item.artworkURL,
-           let sampled = await IconCache.shared.sampledArtwork(for: artworkURL) {
-            artwork = Image(nsImage: sampled.image)
-            // Still sampled: the border and the hover glow pick up the art's own
-            // colour, so a card reads as one object rather than art in a frame.
-            palette = sampled.palette
-            return
+        if let iconURL = item.iconURL {
+            let sampled = await IconCache.shared.sampledIcon(for: iconURL)
+            icon = Image(nsImage: sampled.image)
+        } else if let artworkURL = item.artworkURL,
+                  let sampled = await IconCache.shared.sampledArtwork(for: artworkURL) {
+            icon = Image(nsImage: sampled.image)
         }
-        guard let iconURL = item.iconURL else {
-            palette = .neutral
-            return
-        }
-        let sampled = await IconCache.shared.sampledIcon(for: iconURL)
-        palette = sampled.palette
-        icon = Image(nsImage: sampled.image)
     }
 }
 

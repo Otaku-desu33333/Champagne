@@ -165,11 +165,21 @@ struct LibraryView: View {
     private func installActivityCard(_ activity: GameInstallActivity) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: activity.phase == .complete ? "gamecontroller.fill" : "arrow.down.circle.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(ChampagneTheme.accent)
-                    .frame(width: 52, height: 52)
-                    .background(ChampagneTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                Group {
+                    if let appID = activity.steamAppID,
+                       let url = URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/\(appID)/header.jpg") {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFit()
+                        } placeholder: {
+                            Image(systemName: "gamecontroller")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Image(systemName: "gamecontroller")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 44, height: 44)
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(activity.title)
@@ -227,22 +237,15 @@ struct LibraryView: View {
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: LibraryCard.height, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(ChampagneTheme.cardSurface)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(LinearGradient(
-                            colors: [.white.opacity(0.035), .clear],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
-                }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(ChampagneTheme.separator, lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
