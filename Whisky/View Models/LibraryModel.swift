@@ -26,6 +26,7 @@ import WhiskyKit
 /// How the library grid is ordered.
 enum LibrarySort: String, CaseIterable, Identifiable {
     case recent
+    case playtime
     case name
     case bottle
 
@@ -34,6 +35,7 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     var label: LocalizedStringResource {
         switch self {
         case .recent: "library.sort.recent"
+        case .playtime: "library.sort.playtime"
         case .name: "library.sort.name"
         case .bottle: "library.sort.bottle"
         }
@@ -203,10 +205,26 @@ final class LibraryModel: ObservableObject {
             }
             return switch sort {
             case .recent: byRecency(first, second)
+            case .playtime: byPlaytime(first, second)
             case .name: byName(first, second)
             case .bottle: byBottle(first, second)
             }
         }
+    }
+
+    /// Most played games first, with alphabetical order for ties.
+    private func byPlaytime(_ first: LibraryRow, _ second: LibraryRow) -> Bool {
+        let firstPlaytime = LibraryPlaytime.shared.seconds(for: first.item)
+        let secondPlaytime = LibraryPlaytime.shared.seconds(for: second.item)
+        guard firstPlaytime != secondPlaytime else { return byName(first, second) }
+        return firstPlaytime > secondPlaytime
+    }
+
+    /// Reapplies the current sort after tracked playtime changes.
+    func refreshSortOrder() {
+        guard sort == .playtime else { return }
+        let updatedRows = sorted(rows)
+        if rows != updatedRows { rows = updatedRows }
     }
 
     private func byRecency(_ first: LibraryRow, _ second: LibraryRow) -> Bool {
@@ -361,6 +379,7 @@ final class LibraryPlaytime: ObservableObject {
     private static let storageKey = "champagne.libraryPlaytimeSeconds"
     @Published private var totals: [String: TimeInterval] =
         UserDefaults.standard.dictionary(forKey: LibraryPlaytime.storageKey) as? [String: TimeInterval] ?? [:]
+    @Published private(set) var revision = 0
     private var monitor: Task<Void, Never>?
     private var steamExecutables: [URL: Set<String>] = [:]
 
@@ -407,6 +426,7 @@ final class LibraryPlaytime: ObservableObject {
         var updated = totals
         for game in games { updated[game, default: 0] += seconds }
         totals = updated
+        revision &+= 1
         UserDefaults.standard.set(totals, forKey: Self.storageKey)
     }
 

@@ -102,6 +102,9 @@ struct LibraryView: View {
             model.sort = effectiveSort
             if sort != effectiveSort { sort = effectiveSort }
         }
+        .onChange(of: playtime.revision) {
+            model.refreshSortOrder()
+        }
         .onDisappear {
             model.stopTracking()
         }
