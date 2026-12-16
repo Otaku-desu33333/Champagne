@@ -57,6 +57,31 @@ struct SparkleView: View {
     }
 }
 
+/// A labeled update action in the main Champagne toolbar.
+struct SparkleToolbarButton: View {
+    @ObservedObject private var checkForUpdatesViewModel: CheckForUpdatesViewModel
+    @ObservedObject private var updaterDelegate = SparkleUpdaterDelegate.shared
+    private let updater: SPUUpdater
+
+    init(updater: SPUUpdater) {
+        self.updater = updater
+        self.checkForUpdatesViewModel = CheckForUpdatesViewModel(updater: updater)
+    }
+
+    var body: some View {
+        Button(action: updater.checkForUpdates) {
+            Label(
+                updaterDelegate.updateAvailable ? "check.updates.available" : "check.updates",
+                systemImage: "arrow.down.circle"
+            )
+        }
+        .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
+        .buttonStyle(.bordered)
+        .tint(ChampagneTheme.accent)
+        .accessibilityIdentifier("toolbar.checkForUpdates")
+    }
+}
+
 /// This view model class publishes when new updates can be checked by the user.
 /// Main-actor isolated like `SPUUpdater` itself (Sparkle 2.10).
 @MainActor

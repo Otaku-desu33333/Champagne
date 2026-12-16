@@ -154,7 +154,7 @@ struct WhiskyApp: App {
 
     var body: some Scene {
         WindowGroup(id: Self.mainWindowID) {
-            ContentView(showSetup: $showSetup)
+            ContentView(showSetup: $showSetup, updater: updaterController.updater)
                 .tint(ChampagneTheme.accent)
                 .preferredColorScheme(.dark)
                 // Wide enough for two columns of library cards next to the

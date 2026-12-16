@@ -18,6 +18,7 @@
 
 import AppKit
 import SemanticVersion
+import Sparkle
 import SwiftUI
 import UniformTypeIdentifiers
 import WhiskyKit
@@ -40,6 +41,7 @@ enum ContentViewPage: Hashable {
 struct ContentView: View {
     @EnvironmentObject var bottleVM: BottleVM
     @Binding var showSetup: Bool
+    var updater: SPUUpdater? = nil
 
     @State var selected: URL?
     @State var selectedPage: ContentViewPage? = .discover
@@ -133,6 +135,11 @@ struct ContentView: View {
             ))
         }
         .toolbar {
+            if SparkleUpdateConfiguration.isConfigured, let updater {
+                ToolbarItem(placement: .primaryAction) {
+                    SparkleToolbarButton(updater: updater)
+                }
+            }
             if selectedPage != .discover {
                 if !WhiskyApp.usesAppOnlyExperience {
                     ToolbarItem(placement: .primaryAction) {
