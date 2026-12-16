@@ -191,7 +191,11 @@ public enum SteamLibrarySource: LibrarySource {
         let contents = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.isRegularFileKey]
         )
-        return contents?.first { $0.pathExtension.lowercased() == "jpg" }
+        return contents?.first {
+            let stem = $0.deletingPathExtension().lastPathComponent
+            return $0.pathExtension.lowercased() == "jpg"
+                && stem.count == 40 && stem.allSatisfy(\.isHexDigit)
+        }
     }
 
     /// Every cached file for one app, from either layout.

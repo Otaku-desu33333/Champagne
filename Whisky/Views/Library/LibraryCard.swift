@@ -211,8 +211,12 @@ struct LibraryCard: View {
             return
         }
         if let iconURL = item.iconURL {
-            let sampled = await IconCache.shared.sampledIcon(for: iconURL)
-            icon = Image(nsImage: sampled.image)
+            if iconURL.pathExtension.lowercased() == "exe" {
+                let sampled = await IconCache.shared.sampledIcon(for: iconURL)
+                icon = Image(nsImage: sampled.image)
+            } else if let sampled = await IconCache.shared.sampledArtwork(for: iconURL) {
+                icon = Image(nsImage: sampled.image)
+            }
         } else if let artworkURL = item.artworkURL,
                   let sampled = await IconCache.shared.sampledArtwork(for: artworkURL) {
             icon = Image(nsImage: sampled.image)

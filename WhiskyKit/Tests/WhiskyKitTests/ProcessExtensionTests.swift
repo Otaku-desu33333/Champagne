@@ -235,6 +235,14 @@ final class ProcessRunStreamTests: XCTestCase {
         return outputs
     }
 
+    func testStreamFinishesWhenDescendantKeepsPipesOpen() async throws {
+        let start = Date()
+        let outputs = try await collectOutput(script: "sleep 3 & printf 'ready\\n'")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2)
+        XCTAssertTrue(outputs.contains { if case let .message(text) = $0 { text.contains("ready") } else { false } })
+        XCTAssertEqual(outputs.last, .terminated(0))
+    }
+
     func testHappyPathYieldsOutputAndTermination() async throws {
         let outputs = try await collectOutput(script: "printf 'hello\\n'")
 

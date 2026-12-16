@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 import os.log
 
@@ -179,11 +180,25 @@ public extension Process {
         continuation: AsyncStream<ProcessOutput>.Continuation,
         fileHandle: FileHandle?
     ) throws {
-        // `readabilityHandler` may stop firing before the last bytes are consumed.
-        guard let remaining = try handle.readToEnd(),
-              let text = String(data: remaining, encoding: .utf8),
-              !text.isEmpty
-        else { return }
+        // A descendant can inherit the pipe and keep it open after this
+        // process exits. Drain only bytes already available instead of waiting
+        // for EOF from every descendant.
+        let descriptor = handle.fileDescriptor
+        let flags = fcntl(descriptor, F_GETFL)
+        guard flags >= 0, fcntl(descriptor, F_SETFL, flags | O_NONBLOCK) == 0 else { return }
+        var remaining = Data()
+        var buffer = [UInt8](repeating: 0, count: 16_384)
+        while true {
+            let count = Darwin.read(descriptor, &buffer, buffer.count)
+            if count > 0 {
+                remaining.append(contentsOf: buffer.prefix(count))
+            } else if count < 0 && errno == EINTR {
+                continue
+            } else {
+                break
+            }
+        }
+        guard let text = String(data: remaining, encoding: .utf8), !text.isEmpty else { return }
         emit(line: text, kind: kind, continuation: continuation, fileHandle: fileHandle)
     }
 
