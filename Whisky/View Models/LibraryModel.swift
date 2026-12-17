@@ -304,6 +304,10 @@ extension LibraryModel {
         // any scan.
         let program = bottle.programs.first(where: { $0.url == url }) ?? Program(url: url, bottle: bottle)
 
+        if WhiskyApp.usesAppOnlyExperience, SilverPalaceIntegration.isLauncher(url, in: bottle.url) {
+            SilverPalaceFocusPause.shared.startMonitoring()
+        }
+
         programLaunching.insert(url)
         Telemetry.capture(.firstProgramLaunchAttempted)
         let useTerminal = NSEvent.modifierFlags.contains(.shift)
@@ -490,6 +494,11 @@ enum SilverPalaceIntegration {
             source: .pinned,
             launch: .program(bootstrap)
         )
+    }
+
+    static func isLauncher(_ url: URL, in bottleURL: URL) -> Bool {
+        let expected = launcherDirectory(in: bottleURL).appending(path: "Launcher.exe")
+        return url.standardizedFileURL == expected.standardizedFileURL
     }
 
     static func isLegacyUninstaller(_ entry: LibraryEntry, in bottleURL: URL) -> Bool {

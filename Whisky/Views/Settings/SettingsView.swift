@@ -24,6 +24,7 @@ struct SettingsView: View {
     var updater: SPUUpdater? = nil
     @AppStorage("SUEnableAutomaticChecks") var whiskyUpdate = true
     @AppStorage("killOnTerminate") var killOnTerminate = true
+    @AppStorage(SilverPalaceFocusPause.preferenceKey) private var pauseSilverPalaceWhenUnfocused = true
     @AppStorage("showMenuBarExtra") var showMenuBarExtra = false
     @AppStorage(WhiskyWineInstaller.automaticUpdateCheckDefaultsKey) var checkWhiskyWineUpdates = true
     @AppStorage("defaultBottleLocation") var defaultBottleLocation = BottleData.defaultBottleDir
@@ -73,6 +74,17 @@ struct SettingsView: View {
                             }
                         }
                     }
+                }
+            }
+            if WhiskyApp.usesAppOnlyExperience {
+                Section("Silver Palace") {
+                    Toggle(
+                        "Pause when Silver Palace loses focus",
+                        isOn: $pauseSilverPalaceWhenUnfocused
+                    )
+                    Text("This freezes the game and audio. Because it also stops network activity, an online session may disconnect.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             Section("settings.updates") {

@@ -16,12 +16,187 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import AppKit
+import CoreGraphics
+import Darwin
 import Foundation
 import os
 import SwiftUI
 import WhiskyKit
 
 private let logger = Logger(subsystem: Bundle.champagneBundleIdentifier, category: "AppDelegate")
+
+/// Pauses only Silver Palace's game process after its window has been active once.
+///
+/// Stopping the game process also freezes its audio and network activity, so an
+/// online session can disconnect while another window is focused.
+@MainActor
+final class SilverPalaceFocusPause {
+    static let shared = SilverPalaceFocusPause()
+    static let preferenceKey = "pauseSilverPalaceWhenUnfocused"
+
+    private static let pausedProcessIDsKey = "silverPalaceFocusPausedProcessIDs"
+    private static let gameExecutable = "silverpalaceclient-win64-shipping.exe"
+
+    private struct Snapshot: Sendable {
+        let gameProcessIDs: [Int32]
+        let frontmostProcessID: Int32?
+        let topWindowProcessID: Int32?
+        let processScanSucceeded: Bool
+    }
+
+    private var monitorTask: Task<Void, Never>?
+    private var hasSeenGameFocused = false
+    private var pausedProcessIDs: Set<Int32> = []
+
+    private init() {}
+
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: preferenceKey) as? Bool ?? true
+    }
+
+    func startMonitoring() {
+        guard monitorTask == nil else { return }
+        hasSeenGameFocused = false
+        monitorTask = Task { [weak self] in
+            while !Task.isCancelled, let self {
+                let processTable = await Task.detached(priority: .utility) {
+                    Self.readProcessTable()
+                }.value
+                let snapshot = Self.readSnapshot(processTable: processTable)
+                self.update(using: snapshot)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            self?.monitorTask = nil
+        }
+    }
+
+    /// Resume any process Champagne left stopped if it was force-quit or crashed.
+    func resumeStaleProcesses() {
+        let snapshot = Self.readSnapshot(processTable: Self.readProcessTable())
+        guard snapshot.processScanSucceeded else { return }
+        let savedIDs = UserDefaults.standard.array(forKey: Self.pausedProcessIDsKey) as? [Int] ?? []
+        let validIDs = Set(savedIDs.map(Int32.init).filter { snapshot.gameProcessIDs.contains($0) })
+        resume(validIDs)
+        UserDefaults.standard.removeObject(forKey: Self.pausedProcessIDsKey)
+    }
+
+    /// Always release our stopped process before Champagne exits or kills a bottle.
+    func stopAndResume() {
+        monitorTask?.cancel()
+        let snapshot = Self.readSnapshot(processTable: Self.readProcessTable())
+        guard snapshot.processScanSucceeded else { return }
+        resumePausedProcesses(using: Set(snapshot.gameProcessIDs))
+        hasSeenGameFocused = false
+    }
+
+    private func update(using snapshot: Snapshot) {
+        guard snapshot.processScanSucceeded else { return }
+        let gameIDs = Set(snapshot.gameProcessIDs)
+        pausedProcessIDs.formIntersection(gameIDs)
+
+        guard Self.isEnabled else {
+            resumePausedProcesses(using: gameIDs)
+            hasSeenGameFocused = false
+            return
+        }
+
+        guard !gameIDs.isEmpty else {
+            resumePausedProcesses(using: [])
+            hasSeenGameFocused = false
+            return
+        }
+
+        let focused = gameIDs.contains(snapshot.frontmostProcessID ?? -1)
+            || gameIDs.contains(snapshot.topWindowProcessID ?? -1)
+        if focused {
+            hasSeenGameFocused = true
+            resumePausedProcesses(using: gameIDs)
+        } else if hasSeenGameFocused {
+            pause(gameIDs)
+        }
+    }
+
+    private func pause(_ processIDs: Set<Int32>) {
+        for processID in processIDs where !pausedProcessIDs.contains(processID) {
+            guard Darwin.kill(processID, SIGSTOP) == 0 else { continue }
+            pausedProcessIDs.insert(processID)
+        }
+        persistPausedProcessIDs()
+    }
+
+    private func resumePausedProcesses(using validProcessIDs: Set<Int32>) {
+        resume(pausedProcessIDs.intersection(validProcessIDs))
+        pausedProcessIDs.removeAll()
+        UserDefaults.standard.removeObject(forKey: Self.pausedProcessIDsKey)
+    }
+
+    private func resume(_ processIDs: Set<Int32>) {
+        for processID in processIDs {
+            _ = Darwin.kill(processID, SIGCONT)
+        }
+    }
+
+    private func persistPausedProcessIDs() {
+        UserDefaults.standard.set(pausedProcessIDs.map(Int.init), forKey: Self.pausedProcessIDsKey)
+    }
+
+    private static func readSnapshot(processTable: ProcessTable) -> Snapshot {
+        let gameIDs = processTable.processes.compactMap { processID, command in
+            command.localizedCaseInsensitiveContains(gameExecutable) ? processID : nil
+        }
+
+        let frontmostProcessID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let topWindowProcessID = windows.first { window in
+            (window[kCGWindowLayer as String] as? Int ?? -1) == 0
+                && (window[kCGWindowAlpha as String] as? Double ?? 0) > 0.01
+        }?[kCGWindowOwnerPID as String] as? Int32
+
+        return Snapshot(
+            gameProcessIDs: gameIDs,
+            frontmostProcessID: frontmostProcessID,
+            topWindowProcessID: topWindowProcessID,
+            processScanSucceeded: processTable.succeeded
+        )
+    }
+
+    private struct ProcessTable: Sendable {
+        let processes: [(Int32, String)]
+        let succeeded: Bool
+    }
+
+    private nonisolated static func readProcessTable() -> ProcessTable {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/ps")
+        process.arguments = ["-axo", "pid=,command="]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+
+        do {
+            try process.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0,
+                  let text = String(data: data, encoding: .utf8) else {
+                return ProcessTable(processes: [], succeeded: false)
+            }
+
+            let parsed: [(Int32, String)] = text.split(whereSeparator: \.isNewline).compactMap { rawLine -> (Int32, String)? in
+                let line = rawLine.drop(while: \.isWhitespace)
+                guard let separator = line.firstIndex(where: \.isWhitespace),
+                      let processID = Int32(line[..<separator]) else { return nil }
+                return (processID, String(line[separator...]).trimmingCharacters(in: .whitespaces))
+            }
+            return ProcessTable(processes: parsed, succeeded: true)
+        } catch {
+            logger.error("Could not inspect Silver Palace process focus: \(error.localizedDescription)")
+            return ProcessTable(processes: [], succeeded: false)
+        }
+    }
+}
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     @AppStorage("hasShownMoveToApplicationsAlert") private var hasShownMoveToApplicationsAlert = false
@@ -37,6 +212,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        SilverPalaceFocusPause.shared.resumeStaleProcesses()
+
         if !hasShownMoveToApplicationsAlert, !AppDelegate.insideAppsFolder {
             DispatchQueue.main.asyncAfter(deadline: .now()) {
                 NSApp.activate(ignoringOtherApps: true)
@@ -70,6 +247,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        SilverPalaceFocusPause.shared.stopAndResume()
+
         let globalKill = Self.killOnTerminate
 
         // Per-bottle kill-on-quit with policy overrides
