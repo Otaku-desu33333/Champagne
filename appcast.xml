@@ -6,6 +6,15 @@
         <description>Champagne update feed</description>
         <language>en</language>
         <item>
+            <title>0.1.5</title>
+            <pubDate>Fri, 18 Dec 2026 22:22:48 +0900</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>0.1.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/Otaku-desu33333/Champagne/releases/download/app-v0.1.5/Champagne.zip" length="13128105" type="application/octet-stream" sparkle:edSignature="1ryssDtnr/3nf6EdKxqL76KCWMmybFkSe3YLSrl2/mLToiHTJWu+y3FHqHnD5vIE0nzhVP71K0MojqiZMSmiCA=="/>
+        </item>
+        <item>
             <title>0.1.4</title>
             <pubDate>Wed, 16 Dec 2026 10:56:17 +0900</pubDate>
             <sparkle:version>4</sparkle:version>
