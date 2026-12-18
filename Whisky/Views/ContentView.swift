@@ -51,6 +51,7 @@ struct ContentView: View {
     @State var newlyCreatedBottleURL: URL?
     @State var openedFileURL: URL?
     @State var triggerRefresh: Bool = false
+    @StateObject var libraryModel = LibraryModel()
     @State var refreshAnimation: Angle = .degrees(0)
 
     @State var toast: ToastData?

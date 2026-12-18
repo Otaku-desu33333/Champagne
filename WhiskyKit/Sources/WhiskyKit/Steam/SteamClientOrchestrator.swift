@@ -101,6 +101,8 @@ public final class SteamClientOrchestrator: ObservableObject {
     /// The in-flight client startup, shared by every concurrent launch.
     private var clientStartup: Task<Void, Error>?
     private var launchTasks: [Int: Task<Void, Never>] = [:]
+    private var observedGameRunning = false
+    private var consecutiveIdleReads = 0
     var processSnapshot: (processes: [WineProcess], taken: Date)?
     var snapshotRead: Task<[WineProcess], Never>?
 
@@ -258,8 +260,29 @@ public final class SteamClientOrchestrator: ObservableObject {
         return await watch.waitForAny(of: candidates, timeout: timing.launchGrace)
     }
 
-    private func refreshRunningState() async {
-        runningAppIds = await watch.runningKeys(byExecutables: executableNamesByAppId)
+    func refreshRunningState() async {
+        guard let processes = await driver.confirmedProcessList() else {
+            consecutiveIdleReads = 0
+            return
+        }
+        let names = Set(processes.map { $0.imageName.lowercased() })
+        let running = Set(executableNamesByAppId.filter { !$0.value.isDisjoint(with: names) }.keys)
+        runningAppIds = running
+        if !running.isEmpty {
+            observedGameRunning = true
+            consecutiveIdleReads = 0
+            return
+        }
+        guard observedGameRunning, phases.isEmpty, names.contains("steam.exe") else {
+            consecutiveIdleReads = 0
+            return
+        }
+        consecutiveIdleReads += 1
+        guard consecutiveIdleReads >= 2 else { return }
+        consecutiveIdleReads = 0
+        if await driver.closeClientIfIdle() {
+            observedGameRunning = false
+        }
     }
 }
 

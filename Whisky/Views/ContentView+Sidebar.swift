@@ -188,7 +188,7 @@ extension ContentView {
                 }
             )
         } else if selectedPage == .library || bottleVM.countActive() > 0 {
-            LibraryView(selectedBottle: $selected, refresh: $triggerRefresh) {
+            LibraryView(selectedBottle: $selected, refresh: $triggerRefresh, model: libraryModel) {
                 selected = nil
                 selectedPage = .discover
             }

@@ -19,6 +19,16 @@
 import Sparkle
 import SwiftUI
 
+@MainActor
+private func confirmUpdate(_ updater: SPUUpdater) {
+    let alert = NSAlert()
+    alert.messageText = "Check for Champagne updates?"
+    alert.informativeText = "Save your work and close any games, downloads, and other things you want to finish before installing an update. You can cancel now and update later."
+    alert.addButton(withTitle: "Continue")
+    alert.addButton(withTitle: "Cancel Update")
+    if alert.runModal() == .alertFirstButtonReturn { updater.checkForUpdates() }
+}
+
 enum SparkleUpdateConfiguration {
     /// Sparkle is usable only when its HTTPS feed and EdDSA public key are set.
     /// A missing key means this build cannot verify updates and must not start
@@ -51,7 +61,7 @@ struct SparkleView: View {
         // item so the deferred update is easy to act on.
         Button(
             updaterDelegate.updateAvailable ? "check.updates.available" : "check.updates",
-            action: updater.checkForUpdates
+            action: { confirmUpdate(updater) }
         )
         .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
     }
@@ -69,7 +79,7 @@ struct SparkleToolbarButton: View {
     }
 
     var body: some View {
-        Button(action: updater.checkForUpdates) {
+        Button(action: { confirmUpdate(updater) }) {
             Label(
                 updaterDelegate.updateAvailable ? "check.updates.available" : "check.updates",
                 systemImage: "arrow.down.circle"

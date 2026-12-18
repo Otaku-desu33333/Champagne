@@ -129,6 +129,31 @@ struct SteamClientOrchestratorProcessTests {
         await Fixture.eventually("game 2 should stop showing as running") { orchestrator.runningAppIds.isEmpty }
         orchestrator.stop()
     }
+
+    @Test("Steam closes only after confirmed game exit and other games exit")
+    func shutdownAfterLastGame() async throws {
+        let (bottle, games) = try Fixture.makeBottle(games: [1_086_940, 1_245_620])
+        let driver = FakeSteamClientDriver(script: [["steam.exe", "game1.exe", "game2.exe"]])
+        var timing = Fixture.patient
+        timing.trackingInterval = .seconds(60)
+        let orchestrator = SteamClientOrchestrator(bottle: bottle, driver: driver, timing: timing)
+        orchestrator.startTracking(games: games)
+        await Fixture.eventually("games should be detected") { orchestrator.runningAppIds.count == 2 }
+        driver.script = [["steam.exe", "game2.exe"]]
+        await orchestrator.refreshRunningState()
+        #expect(driver.closeClientCalls == 0)
+        driver.script = [["steam.exe"]]
+        await orchestrator.refreshRunningState()
+        driver.failConfirmedRead = true
+        await orchestrator.refreshRunningState()
+        #expect(driver.closeClientCalls == 0)
+        driver.failConfirmedRead = false
+        await orchestrator.refreshRunningState()
+        #expect(driver.closeClientCalls == 0)
+        await orchestrator.refreshRunningState()
+        #expect(driver.closeClientCalls == 1)
+        orchestrator.stop()
+    }
 }
 
 @Suite("Wine Steam client driver: process listing")

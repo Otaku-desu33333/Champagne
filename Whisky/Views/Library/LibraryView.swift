@@ -35,11 +35,11 @@ struct LibraryView: View {
     /// because the bottle list is unchanged by a refresh, so watching only that
     /// left the button spinning without rebuilding anything.
     @Binding var refresh: Bool
+    @ObservedObject var model: LibraryModel
     var showDiscover: () -> Void
 
     @AppStorage("librarySort") private var sort: LibrarySort = .recent
 
-    @StateObject private var model = LibraryModel()
     @ObservedObject private var playtime = LibraryPlaytime.shared
     @State private var search: String = ""
     @AppStorage("champagne.pendingSteamAppIDs") private var pendingSteamAppIDsText = ""
@@ -104,9 +104,6 @@ struct LibraryView: View {
         }
         .onChange(of: playtime.revision) {
             model.refreshSortOrder()
-        }
-        .onDisappear {
-            model.stopTracking()
         }
         .alert(
             "library.launch.failed",

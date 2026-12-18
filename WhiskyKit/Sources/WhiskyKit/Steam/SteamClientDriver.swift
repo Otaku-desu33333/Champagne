@@ -35,6 +35,12 @@ public protocol SteamClientDriver: AnyObject {
     /// The bottle's process list, as `tasklist.exe` reports it.
     func processList() async -> [WineProcess]
 
+    /// A failed read must not be interpreted as all games having exited.
+    func confirmedProcessList() async -> [WineProcess]?
+
+    /// Requests a clean Steam shutdown when there are no active downloads.
+    func closeClientIfIdle() async -> Bool
+
     /// Starts the Steam client silently. Must return promptly: the client runs
     /// for the whole session and the orchestrator watches for it separately.
     func startClient(steamExe: URL)
@@ -55,6 +61,11 @@ public protocol SteamClientDriver: AnyObject {
     /// The orchestrator is being stopped; release anything started in
     /// ``clientDidBecomeReady()``.
     func shutdown()
+}
+
+public extension SteamClientDriver {
+    func confirmedProcessList() async -> [WineProcess]? { await processList() }
+    func closeClientIfIdle() async -> Bool { false }
 }
 
 /// The production driver: Wine, `tasklist.exe`, `ps`, and ``SteamLauncher``.
@@ -108,6 +119,27 @@ open class WineSteamClientDriver: SteamClientDriver {
 
     open func processList() async -> [WineProcess] {
         await (try? Wine.listProcesses(for: bottle)) ?? []
+    }
+
+    open func confirmedProcessList() async -> [WineProcess]? {
+        try? await Wine.listProcesses(for: bottle)
+    }
+
+    open func closeClientIfIdle() async -> Bool {
+        guard let root = SteamLibrary.detectInstall(bottleURL: bottle.url) else { return false }
+        let downloads = root.appending(path: "steamapps/downloading")
+        // Incomplete downloads can persist here; leave Steam alone if unsure.
+        if FileManager.default.fileExists(atPath: downloads.path(percentEncoded: false)) {
+            guard let entries = try? FileManager.default.contentsOfDirectory(atPath: downloads.path(percentEncoded: false)),
+                  entries.filter({ !$0.hasPrefix(".") }).isEmpty else { return false }
+        }
+        let executable = root.appending(path: "steam.exe")
+        do {
+            _ = try await Wine.runProgram(at: executable, args: ["-shutdown"], bottle: bottle)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// `steam.exe -silent` runs for the whole session, so the run is never awaited.

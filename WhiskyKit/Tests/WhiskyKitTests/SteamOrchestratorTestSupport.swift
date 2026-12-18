@@ -33,6 +33,8 @@ final class FakeSteamClientDriver: SteamClientDriver {
     var onStartClient: (() -> Void)?
     var onLaunchGame: ((SteamGame) -> Void)?
     var launchFailure: Error?
+    var failConfirmedRead = false
+    var closeClientCalls = 0
 
     private(set) var listCalls = 0
     private(set) var hostCalls = 0
@@ -65,6 +67,16 @@ final class FakeSteamClientDriver: SteamClientDriver {
         return names.enumerated().map { index, name in
             WineProcess(imageName: name, winePID: Int32(100 + index), memoryUsage: "0", kind: .app)
         }
+    }
+
+    func confirmedProcessList() async -> [WineProcess]? {
+        if failConfirmedRead { return nil }
+        return await processList()
+    }
+
+    func closeClientIfIdle() async -> Bool {
+        closeClientCalls += 1
+        return true
     }
 
     func startClient(steamExe _: URL) {
