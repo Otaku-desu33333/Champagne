@@ -72,7 +72,7 @@ struct WhiskyApp: App {
     init() {
         updaterController = SPUStandardUpdaterController(
             startingUpdater: SparkleUpdateConfiguration.isConfigured,
-            updaterDelegate: nil,
+            updaterDelegate: SparkleUpdaterDelegate.shared,
             userDriverDelegate: SparkleUpdaterDelegate.shared
         )
         Telemetry.startIfConsented()

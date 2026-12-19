@@ -67,7 +67,7 @@ struct SparkleView: View {
     }
 }
 
-/// A persistent, labeled update action at the bottom of the sidebar.
+/// An update action shown at the bottom of the sidebar when an update is available.
 struct SparkleSidebarButton: View {
     @ObservedObject private var checkForUpdatesViewModel: CheckForUpdatesViewModel
     @ObservedObject private var updaterDelegate = SparkleUpdaterDelegate.shared
@@ -79,18 +79,22 @@ struct SparkleSidebarButton: View {
     }
 
     var body: some View {
-        Button(action: { confirmUpdate(updater) }) {
-            HStack {
-                Label(updaterDelegate.updateAvailable ? "Update Available" : "Update", systemImage: "arrow.down.circle")
-                Spacer(minLength: 0)
+        if updaterDelegate.updateAvailable {
+            Button(action: { confirmUpdate(updater) }) {
+                HStack {
+                    Label("Update Available", systemImage: "arrow.down.circle")
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
+            .buttonStyle(.bordered)
+            .tint(ChampagneTheme.accent)
+            .accessibilityIdentifier("sidebar.checkForUpdates")
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
         }
-        .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
-        .buttonStyle(.bordered)
-        .tint(ChampagneTheme.accent)
-        .accessibilityIdentifier("sidebar.checkForUpdates")
     }
 }
 

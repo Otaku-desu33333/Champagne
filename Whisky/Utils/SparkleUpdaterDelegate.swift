@@ -36,12 +36,19 @@ import Sparkle
 /// the main thread — Sparkle invokes these `SPUStandardUserDriverDelegate`
 /// callbacks on the main thread, so each one hops through `MainActor` before
 /// touching `NSApp` or the published flag.
-final class SparkleUpdaterDelegate: NSObject, ObservableObject, SPUStandardUserDriverDelegate, @unchecked Sendable {
+final class SparkleUpdaterDelegate: NSObject, ObservableObject, SPUStandardUserDriverDelegate, SPUUpdaterDelegate, @unchecked Sendable {
     static let shared = SparkleUpdaterDelegate()
 
-    /// True when a scheduled check found an update whose modal alert we deferred.
-    /// Drives the in-app "Install Update…" affordance.
+    /// True after Sparkle finds an applicable update, until a check finds none.
     @Published var updateAvailable = false
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        MainActor.assumeIsolated { self.setUpdateAvailable(true) }
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        MainActor.assumeIsolated { self.setUpdateAvailable(false) }
+    }
 
     /// Opt into handling our own gentle reminders for scheduled updates.
     var supportsGentleScheduledUpdateReminders: Bool {
@@ -75,11 +82,11 @@ final class SparkleUpdaterDelegate: NSObject, ObservableObject, SPUStandardUserD
     }
 
     func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
-        MainActor.assumeIsolated { self.setUpdateAvailable(false) }
+        MainActor.assumeIsolated { NSApp.dockTile.badgeLabel = "" }
     }
 
     func standardUserDriverWillFinishUpdateSession() {
-        MainActor.assumeIsolated { self.setUpdateAvailable(false) }
+        MainActor.assumeIsolated { NSApp.dockTile.badgeLabel = "" }
     }
 
     @MainActor

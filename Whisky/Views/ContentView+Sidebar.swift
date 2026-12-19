@@ -84,8 +84,6 @@ extension ContentView {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if SparkleUpdateConfiguration.isConfigured, let updater {
                     SparkleSidebarButton(updater: updater)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 12)
                 }
             }
             // No search field here. The library has one, and two fields forty
