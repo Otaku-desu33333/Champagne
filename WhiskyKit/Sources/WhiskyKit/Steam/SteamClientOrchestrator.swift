@@ -150,9 +150,15 @@ public final class SteamClientOrchestrator: ObservableObject {
     public func stop(_ game: SteamGame) async {
         let names = executableNamesByAppId[game.appId]
             ?? SteamLibrary.executableNames(under: game.installURL)
+        let otherNames = SteamLibrary.enumerate(bottleURL: bottle.url)
+            .filter { $0.appId != game.appId }
+            .reduce(into: Set<String>()) { result, other in
+                result.formUnion(SteamLibrary.executableNames(under: other.installURL))
+            }
+        let uniqueNames = names.subtracting(otherNames).subtracting(["steam.exe", "steamwebhelper.exe"])
 
         for process in await runningProcesses()
-            where names.contains(process.imageName.lowercased()) {
+            where uniqueNames.contains(process.imageName.lowercased()) {
             await driver.killProcess(winePID: process.winePID)
         }
         processSnapshot = nil

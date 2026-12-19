@@ -46,6 +46,7 @@ struct LibraryCard: View {
     let playtime: TimeInterval
     let state: LibraryEntryState
     let launch: () -> Void
+    let close: () -> Void
 
     @State private var icon: Image?
     @State private var isHovering = false
@@ -58,7 +59,7 @@ struct LibraryCard: View {
     private var title: String { item.launcher?.displayName ?? item.name }
 
     var body: some View {
-        Button(action: launch) {
+        Button(action: { if state == .idle { launch() } }) {
             card
         }
         .buttonStyle(.plain)
@@ -69,7 +70,7 @@ struct LibraryCard: View {
         // that follows the card's own shape.
         .focusEffectDisabled()
         .onKeyPress(.return) {
-            launch()
+            if state == .idle { launch() }
             return .handled
         }
         .onHover { hovering in
@@ -81,6 +82,20 @@ struct LibraryCard: View {
         .accessibilityLabel(title)
         .accessibilityValue(Text(subtitle))
         .accessibilityHint(Text("library.card.hint"))
+        .overlay(alignment: .topTrailing) {
+            if state == .running {
+                Button(action: close) {
+                    Label("Close", systemImage: "stop.fill")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .cardGlass(Capsule(), interactive: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close \(title)")
+                .padding(14)
+            }
+        }
     }
 
     /// Hover is a mouse-only signal, so anything shown only on hover does not
@@ -142,14 +157,7 @@ struct LibraryCard: View {
                 .cardGlass(.circle)
                 .help("library.card.launching")
         case .running:
-            Label("library.card.running", systemImage: "circle.fill")
-                .labelStyle(.titleAndIcon)
-                .font(.caption2)
-                .imageScale(.small)
-                .foregroundStyle(.green)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .cardGlass(.capsule)
+            EmptyView()
         case .idle:
             Label("Play", systemImage: "play.fill")
                 .font(.caption2.weight(.semibold))

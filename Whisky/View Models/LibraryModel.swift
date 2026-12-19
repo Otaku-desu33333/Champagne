@@ -94,9 +94,12 @@ final class LibraryModel: ObservableObject {
     func state(for entry: LibraryEntry) -> LibraryEntryState {
         switch entry.launch {
         case let .program(url):
+            if LibraryPlaytime.shared.isRunning(entry) { return .running }
             return programLaunching.contains(url) ? .launching : .idle
-        case .nativeApp:
-            return .idle
+        case let .nativeApp(url):
+            return NSWorkspace.shared.runningApplications.contains {
+                $0.bundleURL?.standardizedFileURL == url.standardizedFileURL
+            } ? .running : .idle
         case let .steam(appID):
             guard let bottleURL = entry.bottleURL else { return .idle }
             if steamRunning[bottleURL]?.contains(appID) == true {
@@ -282,18 +285,37 @@ extension LibraryModel {
         }
     }
 
-    /// Stops a running Steam game. Programs have no per-entry stop: the launch
-    /// path returns long before the program exits, so there is nothing tracked
-    /// to stop. The bottle's own stop is what reaches those.
+    /// Ask the selected game's processes to exit without stopping the bottle.
     func stop(_ row: LibraryRow, bottles: [Bottle]) {
-        guard case let .steam(appID) = row.item.launch,
-              let bottleURL = row.item.bottleURL,
-              let bottle = bottles.first(where: { $0.url == bottleURL })
-        else { return }
-
-        let games = SteamLibrary.enumerate(bottleURL: bottle.url)
-        guard let game = games.first(where: { $0.appId == appID }) else { return }
-        Task { await orchestrator(for: bottle).stop(game) }
+        if case let .nativeApp(url) = row.item.launch {
+            for app in NSWorkspace.shared.runningApplications
+            where app.bundleURL?.standardizedFileURL == url.standardizedFileURL {
+                app.terminate()
+            }
+            return
+        }
+        guard let bottleURL = row.item.bottleURL,
+              let bottle = bottles.first(where: { $0.url == bottleURL }) else { return }
+        switch row.item.launch {
+        case let .steam(appID):
+            guard let game = SteamLibrary.enumerate(bottleURL: bottle.url).first(where: { $0.appId == appID }) else { return }
+            Task { await orchestrator(for: bottle).stop(game) }
+        case let .program(url):
+            // Only stop programs the playtime monitor could identify uniquely.
+            guard LibraryPlaytime.shared.isRunning(row.item) else { return }
+            let isSilverPalace = SilverPalaceIntegration.isLauncher(url, in: bottle.url)
+            let name = isSilverPalace
+                ? "silverpalaceclient-win64-shipping.exe" : url.lastPathComponent.lowercased()
+            if isSilverPalace { SilverPalaceFocusPause.shared.stopAndResume() }
+            Task {
+                guard let processes = try? await Wine.listProcesses(for: bottle) else { return }
+                for process in processes where process.imageName.lowercased() == name {
+                    await Wine.gracefulKillProcess(winePID: process.winePID, bottle: bottle)
+                }
+            }
+        case .nativeApp:
+            break
+        }
     }
 
     private func launchProgram(at url: URL, in bottle: Bottle) {
@@ -384,6 +406,7 @@ final class LibraryPlaytime: ObservableObject {
     @Published private var totals: [String: TimeInterval] =
         UserDefaults.standard.dictionary(forKey: LibraryPlaytime.storageKey) as? [String: TimeInterval] ?? [:]
     @Published private(set) var revision = 0
+    @Published private(set) var activeGames: Set<String> = []
     private var monitor: Task<Void, Never>?
     private var steamExecutables: [URL: Set<String>] = [:]
 
@@ -396,6 +419,7 @@ final class LibraryPlaytime: ObservableObject {
             while !Task.isCancelled {
                 guard let self else { return }
                 let activeGames = await self.runningGames(in: bottles())
+                if self.activeGames != activeGames { self.activeGames = activeGames; self.revision &+= 1 }
                 let now = clock.now
                 let elapsed = previousTime.duration(to: now)
                 // Long delays (sleep, a stuck process listing) do not prove
@@ -413,6 +437,8 @@ final class LibraryPlaytime: ObservableObject {
     func seconds(for item: LibraryEntry) -> TimeInterval {
         totals[Self.key(for: item)] ?? 0
     }
+
+    func isRunning(_ item: LibraryEntry) -> Bool { activeGames.contains(Self.key(for: item)) }
 
     private static func key(for item: LibraryEntry) -> String {
         if case let .steam(appID) = item.launch { return "steam:\(appID)" }

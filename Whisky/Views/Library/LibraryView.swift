@@ -42,6 +42,7 @@ struct LibraryView: View {
 
     @ObservedObject private var playtime = LibraryPlaytime.shared
     @State private var search: String = ""
+    @State private var nativeAppRevision = 0
     @AppStorage("champagne.pendingSteamAppIDs") private var pendingSteamAppIDsText = ""
     @AppStorage("champagne.pendingSteamAppID") private var legacyPendingSteamAppID = 0
 
@@ -105,6 +106,12 @@ struct LibraryView: View {
         .onChange(of: playtime.revision) {
             model.refreshSortOrder()
         }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            nativeAppRevision &+= 1
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            nativeAppRevision &+= 1
+        }
         .alert(
             "library.launch.failed",
             isPresented: Binding(
@@ -153,7 +160,8 @@ struct LibraryView: View {
                         lastPlayed: row.lastPlayed,
                         playtime: playtime.seconds(for: row.item),
                         state: model.state(for: row.item),
-                        launch: { model.launch(row, bottles: bottles) }
+                        launch: { model.launch(row, bottles: bottles) },
+                        close: { model.stop(row, bottles: bottles) }
                     )
                     .contextMenu { menu(for: row) }
                 }

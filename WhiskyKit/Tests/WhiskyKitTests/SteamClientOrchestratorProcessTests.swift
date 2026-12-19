@@ -97,6 +97,17 @@ struct SteamClientOrchestratorProcessTests {
         #expect(driver.listCalls == 2, "the refresh after a kill must not answer from the stale snapshot")
     }
 
+    @Test("Stopping one game leaves executables shared with another game alone")
+    func stopGameSkipsSharedExecutables() async throws {
+        let (bottle, games) = try Fixture.makeBottle(games: [1_086_940, 1_245_620])
+        try Data().write(to: games[0].installURL.appending(path: "shared.exe"))
+        try Data().write(to: games[1].installURL.appending(path: "shared.exe"))
+        let driver = FakeSteamClientDriver(script: [["steam.exe", "game1.exe", "shared.exe"]])
+        let orchestrator = SteamClientOrchestrator(bottle: bottle, driver: driver, timing: Fixture.patient)
+        await orchestrator.stop(games[0])
+        #expect(driver.killed == [101])
+    }
+
     @Test("Stop cancels an in-flight launch and hands the driver its shutdown")
     func stopAll() async throws {
         let (bottle, games) = try Fixture.makeBottle()
