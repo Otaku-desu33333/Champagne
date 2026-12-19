@@ -36,7 +36,8 @@ import Sparkle
 /// the main thread — Sparkle invokes these `SPUStandardUserDriverDelegate`
 /// callbacks on the main thread, so each one hops through `MainActor` before
 /// touching `NSApp` or the published flag.
-final class SparkleUpdaterDelegate: NSObject, ObservableObject, SPUStandardUserDriverDelegate, SPUUpdaterDelegate, @unchecked Sendable {
+@MainActor
+final class SparkleUpdaterDelegate: NSObject, ObservableObject, @preconcurrency SPUStandardUserDriverDelegate, SPUUpdaterDelegate, @unchecked Sendable {
     static let shared = SparkleUpdaterDelegate()
 
     /// True after Sparkle finds an applicable update, until a check finds none.
