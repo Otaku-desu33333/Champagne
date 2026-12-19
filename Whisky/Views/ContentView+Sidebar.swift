@@ -81,6 +81,13 @@ extension ContentView {
             .animation(.default, value: bottleVM.bottles)
             .listStyle(.sidebar)
             .accessibilityIdentifier("bottleSidebar")
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if SparkleUpdateConfiguration.isConfigured, let updater {
+                    SparkleSidebarButton(updater: updater)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                }
+            }
             // No search field here. The library has one, and two fields forty
             // points apart searching different things (bottles here, programs
             // there) is a choice nobody should have to make to find a game.

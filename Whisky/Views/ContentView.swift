@@ -136,11 +136,6 @@ struct ContentView: View {
             ))
         }
         .toolbar {
-            if SparkleUpdateConfiguration.isConfigured, let updater {
-                ToolbarItem(placement: .primaryAction) {
-                    SparkleToolbarButton(updater: updater)
-                }
-            }
             if selectedPage != .discover {
                 if !WhiskyApp.usesAppOnlyExperience {
                     ToolbarItem(placement: .primaryAction) {

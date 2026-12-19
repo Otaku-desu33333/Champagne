@@ -67,8 +67,8 @@ struct SparkleView: View {
     }
 }
 
-/// A labeled update action in the main Champagne toolbar.
-struct SparkleToolbarButton: View {
+/// A persistent, labeled update action at the bottom of the sidebar.
+struct SparkleSidebarButton: View {
     @ObservedObject private var checkForUpdatesViewModel: CheckForUpdatesViewModel
     @ObservedObject private var updaterDelegate = SparkleUpdaterDelegate.shared
     private let updater: SPUUpdater
@@ -80,15 +80,17 @@ struct SparkleToolbarButton: View {
 
     var body: some View {
         Button(action: { confirmUpdate(updater) }) {
-            Label(
-                updaterDelegate.updateAvailable ? "check.updates.available" : "check.updates",
-                systemImage: "arrow.down.circle"
-            )
+            HStack {
+                Label(updaterDelegate.updateAvailable ? "Update Available" : "Update", systemImage: "arrow.down.circle")
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .disabled(!checkForUpdatesViewModel.canCheckForUpdates)
         .buttonStyle(.bordered)
         .tint(ChampagneTheme.accent)
-        .accessibilityIdentifier("toolbar.checkForUpdates")
+        .accessibilityIdentifier("sidebar.checkForUpdates")
     }
 }
 
