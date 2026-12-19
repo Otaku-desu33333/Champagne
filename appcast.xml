@@ -6,6 +6,15 @@
         <description>Champagne update feed</description>
         <language>en</language>
         <item>
+            <title>0.1.7</title>
+            <pubDate>Sat, 19 Dec 2026 20:40:34 +0900</pubDate>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>0.1.7</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/Otaku-desu33333/Champagne/releases/download/app-v0.1.7/Champagne.zip" length="13130749" type="application/octet-stream" sparkle:edSignature="ag9KfOw++mrKTze6r2jWo3B9R/YkqRLySBxYa+6YbW1xLGO8/Sv4Oz2wDlqbGoCPYrHilkDBcDh9A2vLRVKVCA=="/>
+        </item>
+        <item>
             <title>0.1.6</title>
             <pubDate>Sat, 19 Dec 2026 12:42:11 +0900</pubDate>
             <sparkle:version>8</sparkle:version>
@@ -22,15 +31,6 @@
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://github.com/Otaku-desu33333/Champagne/releases/download/app-v0.1.5/Champagne.zip" length="13128105" type="application/octet-stream" sparkle:edSignature="1ryssDtnr/3nf6EdKxqL76KCWMmybFkSe3YLSrl2/mLToiHTJWu+y3FHqHnD5vIE0nzhVP71K0MojqiZMSmiCA=="/>
-        </item>
-        <item>
-            <title>0.1.4</title>
-            <pubDate>Wed, 16 Dec 2026 10:56:17 +0900</pubDate>
-            <sparkle:version>4</sparkle:version>
-            <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/Otaku-desu33333/Champagne/releases/download/app-v0.1.4/Champagne.zip" length="19291077" type="application/octet-stream" sparkle:edSignature="mmnej9AJxND8vJqyM3qtAqoHApQZxhHi9sa52ElrRVvTzuEpvfuAphV6z8P1InzkwRQVUq40rJ1IkMVL/mbPAA=="/>
         </item>
     </channel>
 </rss>
