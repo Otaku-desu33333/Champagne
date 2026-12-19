@@ -102,6 +102,7 @@ struct SteamClientOrchestratorProcessTests {
         let (bottle, games) = try Fixture.makeBottle(games: [1_086_940, 1_245_620])
         try Data().write(to: games[0].installURL.appending(path: "shared.exe"))
         try Data().write(to: games[1].installURL.appending(path: "shared.exe"))
+        try Data().write(to: games[0].installURL.appending(path: "steam.exe"))
         let driver = FakeSteamClientDriver(script: [["steam.exe", "game1.exe", "shared.exe"]])
         let orchestrator = SteamClientOrchestrator(bottle: bottle, driver: driver, timing: Fixture.patient)
         await orchestrator.stop(games[0])
