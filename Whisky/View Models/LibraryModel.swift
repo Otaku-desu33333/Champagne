@@ -72,6 +72,7 @@ final class LibraryModel: ObservableObject {
     @Published private var steamRunning: [URL: Set<Int>] = [:]
     /// Programs whose launch call has not returned yet.
     @Published private var programLaunching: Set<URL> = []
+    @Published private var detroitLaunching = false
 
     var sort: LibrarySort = .recent {
         didSet {
@@ -104,6 +105,8 @@ final class LibraryModel: ObservableObject {
             guard let bottleURL = entry.bottleURL else { return .idle }
             if steamRunning[bottleURL]?.contains(appID) == true {
                 return .running
+            } else if appID == SteamLauncher.detroitAppID && detroitLaunching {
+                return .launching
             } else if steamLaunching[bottleURL]?.contains(appID) == true {
                 return .launching
             } else {
@@ -279,10 +282,109 @@ extension LibraryModel {
             if case let .autoCleared(contentType, sizeBytes) = bottle.performClipboardCheck() {
                 toast = .clipboardCleared(contentType: contentType, sizeBytes: sizeBytes)
             }
-            orchestrator(for: bottle).launch(game)
+            if appID == SteamLauncher.detroitAppID {
+                launchDetroit(game, in: bottle)
+            } else {
+                Task {
+                    let detroitRunning = await Self.detroitWineServerIsRunning()
+                    guard !detroitLaunching, !detroitRunning else {
+                        launchError = "Close Detroit and its Steam session before starting another Steam game."
+                        return
+                    }
+                    orchestrator(for: bottle).launch(game)
+                }
+            }
         case .nativeApp:
             break
         }
+    }
+
+    /// Detroit requires the separately installed MoltenVK build used for its
+    /// successful test. Steam must start with that runtime: a running Steam
+    /// client would otherwise launch the game using its existing graphics layer.
+    private func launchDetroit(_ game: SteamGame, in bottle: Bottle) {
+        guard !detroitLaunching else { return }
+        detroitLaunching = true
+        Task {
+            defer { detroitLaunching = false }
+            guard let runtime = WineRuntimeStore.runtime(identifier: SteamLauncher.detroitRuntimeID) else {
+                // Other installations may not have the optional runtime.
+                orchestrator(for: bottle).launch(game)
+                return
+            }
+            guard let steamRoot = SteamLibrary.detectInstall(bottleURL: bottle.url) else {
+                launchError = String(localized: "steam.client.missing")
+                return
+            }
+            guard steamLaunching[bottle.url]?.isEmpty != false,
+                  !(await Wine.isWineserverRunning(for: bottle)),
+                  steamLaunching[bottle.url]?.isEmpty != false else {
+                launchError = "Close any running Steam games and quit Windows Steam before starting Detroit."
+                return
+            }
+
+            let wine = runtime.libraryFolder.appending(path: "Wine/bin/wine64")
+            let steam = steamRoot.appending(path: "steam.exe")
+            var environment = Wine.constructWineEnvironment(for: bottle)
+            environment["HOME"] = NSHomeDirectory()
+            environment["PATH"] = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+            // The successful test used the prefix's existing per-program DLL
+            // entries rather than a global override inherited by every child.
+            environment.removeValue(forKey: "WINEDLLOVERRIDES")
+            environment["WINEDEBUG"] = "-all"
+            environment["ROSETTA_ADVERTISE_AVX"] = "1"
+            environment["CEF_DISABLE_SANDBOX"] = "1"
+            environment["STEAM_DISABLE_CEF_SANDBOX"] = "1"
+            environment["MVK_CONFIG_LOG_LEVEL"] = "2"
+            environment["MVK_CONFIG_SHADER_COMPRESSION_ALGORITHM"] = "3"
+            environment["MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION"] = "1"
+
+            let process = Process()
+            process.executableURL = wine
+            process.arguments = [steam.path(percentEncoded: false), "-applaunch", String(game.appId)]
+            process.currentDirectoryURL = wine.deletingLastPathComponent()
+            process.environment = environment
+            do {
+                let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+                    .appending(path: "Logs/com.ryanng.champagne", directoryHint: .isDirectory)
+                try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+                let logURL = logs.appending(path: "detroit-experimental-\(UUID().uuidString).log")
+                guard FileManager.default.createFile(atPath: logURL.path(percentEncoded: false), contents: nil) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                let log = try FileHandle(forWritingTo: logURL)
+                process.standardOutput = log
+                process.standardError = log
+                try process.run()
+            } catch {
+                launchError = "Couldn’t start Detroit with its experimental runtime: \(error.localizedDescription)"
+                return
+            }
+            for _ in 0..<60 {
+                if steamRunning[bottle.url]?.contains(game.appId) == true { return }
+                try? await Task.sleep(for: .seconds(2))
+                if Task.isCancelled { return }
+            }
+            launchError = "Detroit has not started yet. Check Windows Steam for a sign-in or other prompt."
+        }
+    }
+
+    /// Conservatively block other Steam launches while the Detroit runtime has
+    /// a Wine server, so they cannot accidentally inherit its graphics library.
+    private static func detroitWineServerIsRunning() async -> Bool {
+        await Task.detached(priority: .utility) {
+            let process = Process()
+            process.executableURL = URL(filePath: "/bin/ps")
+            process.arguments = ["-axo", "comm="]
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            guard (try? process.run()) != nil else { return true }
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0, let text = String(data: data, encoding: .utf8) else { return true }
+            return SteamLauncher.hasDetroitWineServer(in: text)
+        }.value
     }
 
     /// Ask the selected game's processes to exit without stopping the bottle.

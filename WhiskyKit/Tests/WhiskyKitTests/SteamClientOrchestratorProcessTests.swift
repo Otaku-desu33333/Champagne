@@ -170,6 +170,14 @@ struct SteamClientOrchestratorProcessTests {
 
 @Suite("Wine Steam client driver: process listing")
 struct WineSteamClientDriverTests {
+    @Test("Detroit runtime guard distinguishes the isolated server")
+    func detroitRuntimeProcessMatching() {
+        let standard = "/Users/example/Library/Application Support/Champagne/Libraries/Wine/bin/wineserver\n"
+        let isolated = " /Users/example/Library/Application Support/Champagne/Runtimes/detroit-mvk-003/Wine/lib/wine/../../bin/wineserver \n"
+        #expect(!SteamLauncher.hasDetroitWineServer(in: standard))
+        #expect(!SteamLauncher.hasDetroitWineServer(in: isolated.replacingOccurrences(of: "wineserver", with: "wine64")))
+        #expect(SteamLauncher.hasDetroitWineServer(in: standard + isolated))
+    }
     @Test("Only .exe entries survive, lower-cased, by their last path component")
     func exeNamesFromListing() {
         let listing = """

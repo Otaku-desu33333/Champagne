@@ -39,6 +39,17 @@ public enum SteamLaunchError: LocalizedError, Equatable {
 /// then hand `-applaunch` to the Windows client, which owns DRM and the game
 /// process itself.
 public enum SteamLauncher {
+    public static let detroitAppID = 1_222_140
+    public static let detroitRuntimeID = "detroit-mvk-003"
+
+    /// Checks `ps -axo comm=` output without matching Steam itself or the
+    /// standard Wine server. Paths can contain spaces and `..` components.
+    public static func hasDetroitWineServer(in listing: String) -> Bool {
+        listing.split(whereSeparator: \.isNewline).contains {
+            let command = $0.trimmingCharacters(in: .whitespaces)
+            return command.contains("/Runtimes/\(detroitRuntimeID)/") && command.hasSuffix("/wineserver")
+        }
+    }
     /// Launches a game through the bottle's Steam client.
     ///
     /// The game's DLL overrides go into the `AppDefaults` entries of its
